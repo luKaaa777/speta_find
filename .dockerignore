@@ -1,0 +1,13 @@
+.git
+.env
+.venv
+data
+data-eval
+**/__pycache__
+.pytest_cache
+tests/fixtures/docs
+backups
+docs
+scripts
+*.pdf
+*.md

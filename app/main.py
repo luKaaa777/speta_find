@@ -1,0 +1,456 @@
+"""FastAPI app: routes, static files, startup."""
+
+from __future__ import annotations
+
+import logging
+import sys
+import threading
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Any
+
+from fastapi import APIRouter, FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse, Response
+from pydantic import BaseModel
+from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import UploadFile
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from . import __version__, documents, storage
+from .config import get_settings
+from .db import get_conn, init_db, reset_running_jobs
+from .documents import DocumentError
+from .embeddings import get_embedder, get_index
+from .guard import refusal
+from .ingest.worker import Worker
+from .llm import LLMError, make_llm
+from .llm.config import (
+    LOCAL_SUGGESTIONS,
+    ONLINE_SERVICES,
+    ConfigError,
+    key_optional,
+    load_llm_config,
+    save_llm_config,
+    validate,
+)
+
+log = logging.getLogger("app")
+STATIC_DIR = Path(__file__).parent / "static"
+
+
+def _preload_models() -> None:
+    try:
+        get_embedder()
+        get_index().sync()
+        log.info("Embedding model loaded; %d chunks in memory", len(get_index()))
+    except Exception:
+        log.exception("Could not load the embedding model")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_db()
+    reset = reset_running_jobs()
+    if reset:
+        log.info("Re-queued %d interrupted job(s)", reset)
+    threading.Thread(target=_preload_models, name="model-preload", daemon=True).start()
+    worker = Worker()
+    worker.start()
+    app.state.worker = worker
+    llm = load_llm_config()
+    log.info("Language model: %s", {"local": f"local ({llm.local_model})", "online": f"online ({llm.online_service})"}.get(llm.provider, "off"))
+    yield
+    worker.stop()
+
+
+app = FastAPI(title="Arhiva Notarială", version=__version__, lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+
+
+# ---------------------------------------------------------------------------
+# Errors: always {error: {code, message}} with a message staff can read.
+
+def error_response(status: int, code: str, message: str) -> JSONResponse:
+    return JSONResponse({"error": {"code": code, "message": message}}, status_code=status)
+
+
+HTTP_CODES = {401: "unauthorized", 403: "forbidden", 404: "not_found", 405: "method_not_allowed", 413: "too_large"}
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_error(request: Request, exc: StarletteHTTPException):
+    message = exc.detail if isinstance(exc.detail, str) else "Cererea a eșuat."
+    if exc.status_code == 404 and message == "Not Found":
+        message = "Această pagină sau acest document nu există."
+    return error_response(exc.status_code, HTTP_CODES.get(exc.status_code, "error"), message)
+
+
+@app.exception_handler(DocumentError)
+async def document_error(request: Request, exc: DocumentError):
+    return error_response(exc.status, exc.code, exc.message)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, exc: RequestValidationError):
+    return error_response(422, "invalid_request", "Unele dintre informațiile trimise nu sunt valide.")
+
+
+@app.exception_handler(Exception)
+async def unexpected_error(request: Request, exc: Exception):
+    log.error("Unexpected error on %s: %s", request.url.path, type(exc).__name__)
+    return error_response(500, "server_error", "Ceva nu a mers bine pe server. Vă rugăm să încercați din nou.")
+
+
+@app.middleware("http")
+async def local_only(request: Request, call_next):
+    # No login: only the app's own page on this computer may use it (see guard.py).
+    reason = refusal(request, get_settings().allowed_hosts)
+    if reason:
+        return JSONResponse({"error": {"code": "forbidden", "message": reason}}, status_code=403)
+    return await call_next(request)
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response: Response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    # The viewer iframe shows /files/... from this same origin; nothing else may frame the app.
+    frame_policy = "SAMEORIGIN" if request.url.path.startswith("/files/") else "DENY"
+    response.headers.setdefault("X-Frame-Options", frame_policy)
+    if request.url.path.startswith(("/api/", "/files/")):
+        response.headers.setdefault("Cache-Control", "no-store")
+    return response
+
+
+# ---------------------------------------------------------------------------
+# Open routes
+
+@app.get("/api/health")
+def health():
+    with get_conn() as conn:
+        docs = conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0]
+        chunks = conn.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
+    return {
+        "ok": True,
+        "version": __version__,
+        "documents": docs,
+        "chunks": chunks,
+        "llm_provider": load_llm_config().provider,
+    }
+
+
+@app.get("/", include_in_schema=False)
+def index():
+    return FileResponse(STATIC_DIR / "index.html", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/static/{name}", include_in_schema=False)
+def static_file(name: str):
+    path = (STATIC_DIR / name).resolve()
+    if path.parent != STATIC_DIR.resolve() or not path.is_file():
+        raise HTTPException(404)
+    return FileResponse(path, headers={"Cache-Control": "no-cache"})
+
+
+# ---------------------------------------------------------------------------
+# App routes (no login: the app is installed on, and only reachable from, this computer)
+
+api = APIRouter(prefix="/api")
+files = APIRouter(prefix="/files")
+
+
+@api.get("/session")
+def session_info():
+    settings = get_settings()
+    return {
+        "ok": True,
+        "version": __version__,
+        "doc_types": settings.doc_types,
+        "llm_provider": load_llm_config().provider,
+    }
+
+
+@api.post("/documents")
+async def upload(request: Request):
+    # No limit on the number or size of files. Starlette spools each file to a
+    # temporary file on disk, and add_document copies it from there in chunks.
+    form = await request.form(max_files=sys.maxsize)
+    uploads = [f for key in ("files[]", "files") for f in form.getlist(key) if isinstance(f, UploadFile)]
+    if not uploads:
+        return error_response(400, "no_files", "Nu a fost primit niciun fișier.")
+    # What to do when a file is already in the archive (see documents.add_document).
+    on_duplicate = str(form.get("on_duplicate") or "refuse")
+    replace_id = str(form.get("replace_id") or "") or None
+    if on_duplicate == "replace" and len(uploads) != 1:
+        return error_response(400, "invalid_request", "Înlocuiți câte un singur fișier o dată.")
+    results = []
+    for upload_file in uploads:
+        filename = Path(upload_file.filename or "unnamed").name[:255]
+        try:
+            results.append(
+                await run_in_threadpool(
+                    documents.add_document, filename, upload_file.file, on_duplicate, replace_id
+                )
+            )
+        finally:
+            await upload_file.close()
+    await form.close()
+    return {"results": results}
+
+
+@api.get("/documents")
+def list_docs(
+    status: str | None = None,
+    doc_type: str | None = None,
+    page: int = 1,
+    page_size: int = 50,
+    sort: str = "document_date",
+    order: str = "desc",
+):
+    return documents.list_documents(status, doc_type, page, page_size, sort, order)
+
+
+@api.get("/documents/{doc_id}")
+def get_doc(doc_id: str):
+    return documents.get_document(doc_id)
+
+
+class PatchBody(BaseModel):
+    title: str | None = None
+    doc_type: str | None = None
+    document_date: str | None = None
+
+
+@api.patch("/documents/{doc_id}")
+def patch_doc(doc_id: str, body: PatchBody):
+    return documents.update_document(doc_id, body.model_dump(exclude_unset=True))
+
+
+@api.post("/documents/{doc_id}/retry")
+def retry_doc(doc_id: str):
+    return documents.retry_document(doc_id)
+
+
+@api.delete("/documents/{doc_id}")
+def delete_doc(doc_id: str):
+    documents.delete_document(doc_id)
+    return {"ok": True}
+
+
+class SearchModel(BaseModel):
+    provider: str
+    model: str = ""
+
+
+class SearchBody(BaseModel):
+    query: str
+    model: SearchModel | None = None  # None: the model saved in Settings
+
+
+@api.get("/search/models")
+def search_models():
+    """The models a search can use, and which one is the default."""
+    from .search.models import search_model_options
+
+    return search_model_options()
+
+
+@api.post("/search")
+def search(body: SearchBody):
+    from .search.models import resolve_search_model
+    from .search.pipeline import run_search
+
+    query = " ".join(body.query.split())
+    if not query:
+        return error_response(400, "empty_query", "Vă rugăm să scrieți ce căutați.")
+    if len(query) > 1000:
+        return error_response(400, "query_too_long", "Vă rugăm să păstrați cererea sub 1.000 de caractere.")
+    try:
+        llm = resolve_search_model(body.model.provider if body.model else None, body.model.model if body.model else None)
+    except ConfigError as exc:
+        return error_response(400, "invalid_model", str(exc))
+    return run_search(query, llm)
+
+
+# ---------------------------------------------------------------------------
+# Settings: which language model to use
+
+def _settings_payload() -> dict:
+    return {
+        "llm": load_llm_config().public(),
+        "online_services": {
+            k: {"label": v["label"], "url": v["url"], "key_url": v["key_url"], "free": v["free"], "key_optional": key_optional(k)}
+            for k, v in ONLINE_SERVICES.items()
+        },
+        "local_suggestions": LOCAL_SUGGESTIONS,
+    }
+
+
+@api.get("/settings")
+def get_app_settings():
+    return _settings_payload()
+
+
+@api.put("/settings")
+def put_app_settings(body: dict[str, Any]):
+    try:
+        config = validate(body, load_llm_config())
+    except ConfigError as exc:
+        return error_response(400, "invalid_setting", str(exc))
+    save_llm_config(config)
+    log.info("Language model changed to: %s", config.provider)
+    return _settings_payload()
+
+
+@api.post("/settings/test")
+def test_app_settings(body: dict[str, Any]):
+    """Try the settings in the form (saved or not) with one small request."""
+    import time
+
+    try:
+        config = validate(body, load_llm_config())
+    except ConfigError as exc:
+        return error_response(400, "invalid_setting", str(exc))
+    if config.provider == "off":
+        return {"ok": True, "message": "Nu se folosește niciun model de limbaj.", "seconds": 0}
+    started = time.perf_counter()
+    try:
+        answer = make_llm(config).complete_json(
+            "You check that a model works. Answer in Romanian.",
+            "Scrie data de 18 martie 2024 în formatul AAAA-LL-ZZ.",
+            {
+                "type": "object",
+                "properties": {"date": {"type": "string"}},
+                "required": ["date"],
+                "additionalProperties": False,
+            },
+        )
+    except LLMError as exc:
+        return error_response(502, "llm_failed", str(exc))
+    seconds = round(time.perf_counter() - started, 1)
+    ok = str(answer.get("date", "")).strip() == "2024-03-18"
+    message = "Modelul a răspuns corect." if ok else "Modelul a răspuns, dar nu corect. Răspunsurile pot fi nesigure."
+    return {"ok": ok, "message": message, "seconds": seconds}
+
+
+class ModelsBody(BaseModel):
+    provider: str
+    local_url: str = ""
+    online_service: str = ""
+    online_url: str = ""
+    online_api_key: str = ""
+
+
+@api.post("/settings/models")
+def list_llm_models(body: ModelsBody):
+    from .llm import anthropic_llm, ollama_llm, online_llm
+
+    current = load_llm_config()
+    try:
+        if body.provider == "local":
+            return {"models": ollama_llm.list_models(body.local_url or current.local_url)}
+        service = body.online_service or current.online_service
+        if service not in ONLINE_SERVICES:
+            return error_response(400, "invalid_setting", "Alegeți unul dintre serviciile online din listă.")
+        url = ONLINE_SERVICES[service]["url"] or body.online_url or current.online_url
+        if not url:
+            return error_response(400, "invalid_setting", "Introduceți adresa serviciului online.")
+        key = body.online_api_key or current.online_api_key
+        if ONLINE_SERVICES[service]["kind"] == "anthropic":
+            return {"models": anthropic_llm.list_models(key)}
+        return {"models": online_llm.list_models(url, key, free_only=service == "openrouter")}
+    except LLMError as exc:
+        return error_response(502, "llm_failed", str(exc))
+
+
+_pull = {"model": None, "status": "", "percent": None, "error": None, "running": False}
+_pull_lock = threading.Lock()
+
+
+class PullBody(BaseModel):
+    model: str
+    local_url: str = ""
+
+
+@api.post("/settings/local/pull")
+def pull_local_model(body: PullBody):
+    """Download a model into the local Ollama server, in the background."""
+    from .llm.ollama_llm import pull_model
+
+    model = body.model.strip()
+    if not model or len(model) > 200 or any(c.isspace() for c in model):
+        return error_response(400, "invalid_setting", "Introduceți numele unui model, de exemplu gemma3:4b.")
+    url = body.local_url.strip().rstrip("/") or load_llm_config().local_url
+    with _pull_lock:
+        if _pull["running"]:
+            return error_response(409, "busy", f"Se descarcă deja {_pull['model']}.")
+        _pull.update(model=model, status="starting", percent=None, error=None, running=True)
+
+    def progress(status: str, percent: int | None) -> None:
+        with _pull_lock:
+            _pull.update(status=status, percent=percent)
+
+    def run() -> None:
+        try:
+            pull_model(url, model, progress)
+            with _pull_lock:
+                _pull.update(status="success", percent=100)
+        except LLMError as exc:
+            with _pull_lock:
+                _pull.update(error=str(exc))
+        except Exception as exc:  # noqa: BLE001 - shown to staff, logged without detail
+            log.error("Model download failed: %s", type(exc).__name__)
+            with _pull_lock:
+                _pull.update(error="The download failed. Check the server log.")
+        finally:
+            with _pull_lock:
+                _pull["running"] = False
+
+    threading.Thread(target=run, name="model-pull", daemon=True).start()
+    return dict(_pull)
+
+
+@api.get("/settings/local/pull")
+def pull_status():
+    with _pull_lock:
+        return dict(_pull)
+
+
+def _doc_or_404(doc_id: str) -> dict[str, Any]:
+    return documents.get_document(doc_id)
+
+
+@files.get("/{doc_id}/view")
+def view_file(doc_id: str):
+    doc = _doc_or_404(doc_id)
+    path = storage.view_path(doc_id)
+    if not path.exists():
+        return error_response(404, "not_ready", "Acest document este încă în curs de procesare.")
+    name = Path(doc["original_filename"]).stem + ".pdf"
+    return FileResponse(path, media_type="application/pdf", filename=name, content_disposition_type="inline")
+
+
+@files.get("/{doc_id}/original")
+def original_file(doc_id: str):
+    doc = _doc_or_404(doc_id)
+    path = storage.original_path(doc_id, doc["mime_type"])
+    if not path.exists():
+        return error_response(404, "missing", "Fișierul salvat lipsește.")
+    return FileResponse(path, media_type=doc["mime_type"], filename=doc["original_filename"])
+
+
+app.include_router(api)
+app.include_router(files)
+
+
+def run() -> None:
+    import uvicorn
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    settings = get_settings()
+    uvicorn.run("app.main:app", host=settings.host, port=settings.port, log_level="info")
+
+
+if __name__ == "__main__":
+    run()

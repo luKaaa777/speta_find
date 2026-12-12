@@ -1,0 +1,12 @@
+.env
+data/
+data-eval/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+tests/fixtures/docs/
+backups/
+*.tar.gz
+# Internal build spec, not part of the product
+/Notary document finder MVP build spec.pdf

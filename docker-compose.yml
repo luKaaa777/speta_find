@@ -1,0 +1,52 @@
+# Arhiva Notarială: start with `docker compose up -d --build` (or the scripts in scripts/).
+#
+# The project name is fixed, so the data volumes stay the same when a new version is
+# unpacked into a folder with a different name.
+name: arhiva-notariala
+
+services:
+  app:
+    build: .
+    image: arhiva-notariala:latest
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Inside the container the app listens on all interfaces; the port mapping
+      # below still only accepts connections from this computer.
+      HOST: 0.0.0.0
+      PORT: 8000
+      DATA_DIR: /app/data
+      OLLAMA_URL: http://ollama:11434
+    ports:
+      - "127.0.0.1:${PORT:-8000}:8000"
+    volumes:
+      # Database and files. A Docker volume rather than a folder: SQLite is not reliable on
+      # shared folders under Docker Desktop (Windows, macOS). Back it up with scripts/*/backup.
+      - date:/app/data
+    depends_on:
+      - ollama
+    restart: unless-stopped
+
+  # Local language model server. Models are downloaded once (install script, Settings tab
+  # or `docker compose exec ollama ollama pull gemma3:4b`) and then run offline.
+  ollama:
+    image: ollama/ollama
+    volumes:
+      - modele:/root/.ollama
+    # No port is published: only the app can reach it.
+    restart: unless-stopped
+    # With an NVIDIA graphics card (Windows with Docker Desktop, or Linux with the NVIDIA
+    # container toolkit), uncomment these four lines: searches then take seconds.
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices: [{ driver: nvidia, count: all, capabilities: [gpu] }]
+    # Linux with an Intel/AMD graphics chip: uncomment to let Ollama use it (Vulkan);
+    # on a laptop this makes reading documents several times faster.
+    # devices: ["/dev/dri"]
+    # environment: { OLLAMA_VULKAN: "1", OLLAMA_IGPU_ENABLE: "1" }
+
+volumes:
+  date:
+  modele:

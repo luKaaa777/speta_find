@@ -1,1 +1,136 @@
-# My Project
+<sub>**English** · [Română](README.ro.md)</sub>
+
+# Arhiva Notarială
+
+**A private document archive with natural-language search, built for Romanian notary offices.**
+Staff add contracts, wills, powers of attorney and any other deed, then find them again by
+describing what they need in their own words: *„contractul de vânzare al apartamentului
+Popescu din Cluj”* (“the sale contract for the Popescu apartment in Cluj”). The right document
+opens straight away, at the right page.
+
+Everything runs on the office's own computer. Documents never leave it.
+
+![Searching in Arhiva Notarială: the match opens on the right at the page that matched](docs/imagini/cautare.png)
+
+> The application's interface is in Romanian, for its users. This page and the
+> [English documentation](#documentation) describe it for everyone else.
+
+---
+
+## Features
+
+- **Natural-language search.** Requests are matched by keywords and by meaning; a language
+  model then checks every candidate and explains in one sentence why it matches.
+- **Automatic details.** Each new file is read and its **title, deed type and date** are
+  filled in, including notarial date formulas such as *„anul 2024, luna martie, ziua 18”*
+  (“the year 2024, the month of March, the 18th day”). Details can be corrected at any time.
+- **Scans and photos.** Text in scanned documents and phone photos is recognised (Romanian
+  OCR), so they are searchable too.
+- **PDF, Word, JPG and PNG**, any number of files at once, of any size. Word files and images
+  can be viewed directly in the app.
+- **Duplicate handling:** when a file is already in the archive, staff choose *Keep both*,
+  *Replace existing* or *Discard*.
+- **Newest first:** results are ordered by the date written in the document, with a built-in
+  viewer and a download of the original.
+- **Romanian interface** with light and dark mode.
+
+## Privacy
+
+Arhiva Notarială was designed around professional secrecy:
+
+- Documents, the database and the search index stay **on this computer only**.
+- With the **local model** (the default), nothing leaves the computer, and after installation
+  the app works **without an internet connection**.
+- The app can be opened **only from the computer it is installed on**. Other computers on the
+  network, and web pages open in the browser, cannot reach it.
+- An **online model** (Gemini, Claude, OpenAI, …) can be chosen for speed. Parts of documents
+  are then sent to that service, and the app shows a clear warning first.
+
+## Technical overview
+
+| | |
+|---|---|
+| Backend | Python 3.12, FastAPI, background worker with jobs persisted in SQLite (survive restarts) |
+| Storage | SQLite (WAL) with FTS5 full-text index, files on disk, streamed uploads of any size |
+| Retrieval | Hybrid search: BM25 (FTS5) + dense vectors (`multilingual-e5-base`, local), merged with reciprocal rank fusion |
+| LLM layer | Pluggable providers: Ollama (local Gemma 3), any OpenAI-compatible API, Anthropic Claude via the official SDK; JSON-schema structured output with graceful fallbacks; per-search model choice |
+| Document pipeline | PyMuPDF text extraction, OCRmyPDF/Tesseract for scans, LibreOffice for DOCX, LLM metadata extraction with a regex fallback for Romanian legal date formats |
+| Frontend | Plain HTML, CSS and JavaScript (no build step), all text in one strings file, light/dark theme |
+| Security | No login by design; access restricted to this computer with Host-header (DNS-rebinding) and Origin / Sec-Fetch-Site (cross-site request) checks, strict CSP |
+| Packaging | Docker Compose (app + Ollama), install / backup / restore / update scripts for Windows, macOS and Linux |
+| Quality | 90+ automated tests (fake embedder and LLM, run offline in seconds) and a retrieval/answer evaluation on invented Romanian, English and Dutch deeds |
+
+More in the [technical documentation](docs/en/TECHNICAL.md).
+
+## Screenshots
+
+| Adding files | All documents |
+|---|---|
+| ![Adding files, with the choices for a duplicate](docs/imagini/adaugare-fisiere.png) | ![The document list, with title, type and date filled in automatically](docs/imagini/toate-documentele.png) |
+| **Settings** | **Dark mode** |
+| ![Settings: choosing the language model](docs/imagini/setari.png) | ![Search in dark mode](docs/imagini/cautare-mod-intunecat.png) |
+
+## System requirements
+
+| | Minimum | Recommended |
+|---|---|---|
+| Operating system | Windows 10/11 (64-bit), macOS or Linux | Windows 11, a recent macOS, Ubuntu 22.04+ |
+| Memory (RAM) | 8 GB | 16 GB |
+| Free disk space | 25 GB + the documents | 50 GB or more |
+| Graphics card | not required | NVIDIA: searches in a few seconds |
+| Software | [Docker Desktop](https://www.docker.com/products/docker-desktop/) (Windows, macOS) or Docker Engine (Linux) | |
+| Internet | only for installation and updates | |
+
+Without a graphics card, the local model needs about a minute per search and per new
+document. See [Performance](docs/en/INSTALLATION.md#7-performance).
+
+## Quick start
+
+1. Install and start **Docker Desktop** (on Linux: Docker Engine with the Compose plugin).
+2. Download this repository (**Code → Download ZIP**, or **Releases**) and unzip it, for
+   example to `C:\ArhivaNotariala` or `~/ArhivaNotariala`.
+3. Run the installer:
+   - **Windows:** double-click `scripts\windows\instaleaza.bat`
+   - **macOS / Linux:** `bash scripts/linux-macos/instaleaza.sh`
+4. The app opens at **<http://127.0.0.1:8000>**, and an **Arhiva Notarială** shortcut appears on
+   the desktop.
+
+The first installation takes 20–40 minutes and downloads about 8–10 GB. Step-by-step
+instructions, including installing Docker and troubleshooting, are in the
+**[Installation guide](docs/en/INSTALLATION.md)**.
+
+## Maintenance
+
+Scripts live in `scripts/windows/` (double-click) and `scripts/linux-macos/` (terminal). Their
+names are Romanian:
+
+| Script | What it does |
+|---|---|
+| `instaleaza` (install) | First installation (safe to run again; no data is lost) |
+| `porneste` (start) | Starts the app and opens it in the browser |
+| `opreste` (stop) | Stops the app |
+| `backup` | Full backup into the `backups/` folder |
+| `restaurare` (restore) | Restores the archive from a backup |
+| `actualizeaza` (update) | Moves to a new version (makes a backup first) |
+
+The app starts automatically with Docker. Make regular backups and keep copies off the
+computer as well.
+
+## Documentation
+
+| English | Română | For |
+|---|---|---|
+| [Installation guide](docs/en/INSTALLATION.md) | [Ghid de instalare](docs/INSTALARE.md) | Whoever installs and maintains the app |
+| [User guide](docs/en/USER-GUIDE.md) | [Ghid de utilizare](docs/GHID-UTILIZARE.md) | Notary office staff |
+| [Technical documentation](docs/en/TECHNICAL.md) | [Documentație tehnică](docs/TEHNIC.md) | Developers |
+| [Third-party licenses](docs/en/THIRD-PARTY-LICENSES.md) | [Componente terțe](docs/LICENTE-TERTI.md) | Libraries, programs and models used |
+| [Changelog](CHANGELOG.md#english) | [Istoricul versiunilor](CHANGELOG.md) | Changes in each version |
+
+## License
+
+Copyright © 2026 luKaaa777. All rights reserved.
+
+Arhiva Notarială is a commercial product. The source code is published for viewing only. Use,
+copying, modification or distribution require a written license from the author. See
+[LICENSE](LICENSE). Third-party components and their licenses are listed in
+[docs/en/THIRD-PARTY-LICENSES.md](docs/en/THIRD-PARTY-LICENSES.md).

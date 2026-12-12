@@ -1,0 +1,279 @@
+<sub>**English** · [Română](../TEHNIC.md)</sub>
+
+# Technical documentation: Arhiva Notarială
+
+For developers and special installations. A normal installation is described in the
+[Installation guide](INSTALLATION.md).
+
+## Contents
+
+1. [Architecture](#1-architecture)
+2. [Project layout](#2-project-layout)
+3. [How it works](#3-how-it-works)
+4. [Language models](#4-language-models)
+5. [Security: no login, local only](#5-security-no-login-local-only)
+6. [Configuration](#6-configuration)
+7. [Running without Docker](#7-running-without-docker)
+8. [Complete isolation from the internet](#8-complete-isolation-from-the-internet)
+9. [Tests and evaluation](#9-tests-and-evaluation)
+10. [HTTP interface](#10-http-interface)
+11. [Releasing a new version](#11-releasing-a-new-version)
+12. [Known limits](#12-known-limits)
+
+---
+
+## 1. Architecture
+
+One Python process (FastAPI + uvicorn), one SQLite file and one folder of files:
+
+| Component | Technology |
+|---|---|
+| Web server and API | FastAPI, uvicorn |
+| Interface | Plain HTML, CSS and JavaScript (no build step), in `app/static/` |
+| Database | SQLite in WAL mode, with FTS5 (`unicode61 remove_diacritics 2`) for keyword search |
+| Semantic search | `intfloat/multilingual-e5-base` (sentence-transformers, local), brute-force vector search in NumPy |
+| Text extraction | PyMuPDF |
+| OCR | `ocrmypdf --skip-text` with Tesseract (`ron+eng`; the Docker image also has `nld`) |
+| Word conversion | LibreOffice (`soffice --headless`) |
+| Language model | Ollama (local), OpenAI-compatible services, or Anthropic Claude through the official SDK |
+| Background processing | One worker thread; jobs are stored in the database and survive restarts |
+
+With Docker Compose, two containers run: `app` (built from the `Dockerfile`) and `ollama` (the
+official `ollama/ollama` image, with no published port). Data lives in the volumes
+`arhiva-notariala_date` (mounted at `/app/data`) and `arhiva-notariala_modele` (Ollama models).
+The Compose project name is fixed (`name: arhiva-notariala`), so the volumes stay the same
+whatever the folder is called.
+
+The embedding model is baked into the image at build time (`HF_HOME=/opt/hf`), and at run time
+the Hugging Face libraries are kept offline (`HF_HUB_OFFLINE=1`).
+
+## 2. Project layout
+
+```
+app/
+  main.py            HTTP routes, start-up, security headers
+  guard.py           local-only access (Host, Origin, Sec-Fetch-Site)
+  config.py          settings from .env
+  db.py              SQLite schema and migrations
+  documents.py       add, list, edit, delete (shared by the UI and the folder import)
+  storage.py         files on disk: data/files/{id}/original.*, view.pdf
+  embeddings.py      the e5 model and the in-memory vector index
+  import_folder.py   command-line folder import
+  ingest/            document processing: conversion, extraction, OCR, details, chunks
+  search/            search: request parsing, retrieval, judging, ordering
+  llm/               language model adapters and their settings
+  static/            the interface; all displayed text is in strings.js
+scripts/
+  windows/           install, start, stop, backup, restore, update (.bat)
+  linux-macos/       the same, for bash
+tests/               pytest tests, invented test documents, evaluation
+docs/                guides and screenshots (Romanian; English in docs/en/)
+```
+
+## 3. How it works
+
+### Adding a document
+
+Each file is:
+
+1. copied to disk in 1 MB chunks (no size limit; the file is never held whole in memory), with
+   a SHA-256 hash for duplicate detection;
+2. converted to `view.pdf` for viewing (LibreOffice for DOCX; images are placed on a PDF page
+   with PyMuPDF);
+3. read page by page with PyMuPDF; if any page has fewer than 25 characters,
+   `ocrmypdf --skip-text -l ron+eng` runs and the text is extracted again;
+4. sent to the language model (the first 2 pages and the end of the last page, where the
+   notarial authentication clause of a Romanian deed states its date) for title, type, date,
+   parties, addresses and reference numbers;
+5. if no date was found: regular expressions (“anul 2024, luna martie, ziua 18” first; numeric
+   dates read day-first; Romanian, English and Dutch month names; birth, death and ID-card dates
+   skipped); otherwise the upload date;
+6. split into chunks of about 1,500 characters with a 200-character overlap that never cross a
+   page boundary;
+7. indexed: local e5 vectors and FTS5.
+
+If the language model does not answer, the document does **not** fail: the text is still
+indexed, the title comes from the file name, the date from the regular expressions, the type is
+“other”, and a note asks staff to check the details.
+
+### Searching
+
+1. The language model turns the request into keywords, names, addresses, types and a date range.
+2. The top 50 chunks by FTS5 (BM25) and the top 50 by vectors are merged with reciprocal rank
+   fusion and grouped per document (best 3 chunks each).
+3. Filters (type, date) are applied; if they would remove every candidate, they are dropped.
+4. The top 15 candidates (8, with 2 shorter snippets each, for the local model) go to the model,
+   which decides *match*, *maybe* or *no* for each, with a page and a reason (in Romanian).
+5. The answer is validated: unknown ids dropped, pages clamped to the document; an invalid answer
+   means “maybe” for all.
+6. Matches are ordered newest first, with the maybes below. Without a model, the closest 10 are
+   shown in relevance order.
+
+## 4. Language models
+
+Settings made in the **Setări** (Settings) tab are stored in the `settings` table (key `llm`)
+and take precedence over `.env`.
+
+| Provider | Implementation |
+|---|---|
+| Local | `app/llm/ollama_llm.py`: `/api/chat` with `format` (JSON schema), `num_ctx` 8192, `keep_alive` 30m |
+| Online, OpenAI-compatible | `app/llm/online_llm.py`: `json_schema`, then `json_object`, then prompt-only; the working mode is remembered. OpenRouter: `:free` models only |
+| Anthropic Claude | `app/llm/anthropic_llm.py`: the official `anthropic` SDK, with `output_config.format` (JSON schema) and `effort: low` |
+| None | `NoLLM` in `app/llm/base.py` |
+
+The available services are defined in `app/llm/config.py` (`ONLINE_SERVICES`). Each search can
+use a different model (`POST /api/search` with `model`), listed by `GET /api/search/models`.
+
+## 5. Security: no login, local only
+
+The app has no password; it is designed for a single computer:
+
+- The server listens on `127.0.0.1` only (in Docker, the port is published on `127.0.0.1` only).
+- `app/guard.py` refuses any request whose `Host` header is not in `ALLOWED_HOSTS` (by default
+  `127.0.0.1`, `localhost`, `::1`). This prevents DNS rebinding: a website pointing its own
+  domain at 127.0.0.1 cannot read the archive.
+- Requests that change anything (POST, PUT, PATCH, DELETE) are accepted only if `Origin` matches
+  the app's address; `Origin: null` and `Sec-Fetch-Site: cross-site` / `same-site` are refused.
+  A form or script on another website therefore cannot upload, change or delete documents.
+- Reading data from another website is blocked by the browser anyway (the app sends no CORS
+  headers).
+- Headers: `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`,
+  `X-Frame-Options: DENY` (`SAMEORIGIN` for the document viewer), a strict Content-Security-Policy
+  in the page, `Cache-Control: no-store` for the API.
+- The online service's API key is stored in `app.db` and never sent back to the browser.
+- The log contains document ids only, never file names (which often name clients).
+
+Do **not** expose the app on a network (by changing `HOST` or the port mapping): without a
+login, anyone on that network could reach the archive.
+
+## 6. Configuration
+
+Settings are read from environment variables or `.env` (see `.env.example`):
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `HOST` / `PORT` | `127.0.0.1` / `8000` | Where the server listens without Docker. With Docker, the image sets `HOST`; `PORT` in `.env` changes the published port |
+| `ALLOWED_HOSTS` | `127.0.0.1,localhost,::1` | Names accepted in the `Host` header |
+| `DATA_DIR` | `./data` | Database and files (in Docker: `/app/data`, the `date` volume) |
+| `LLM_PROVIDER` | `local` | `local`, `online` or `off`; starting value only |
+| `OLLAMA_URL` | `http://localhost:11434` | The Ollama server (in Docker Compose: `http://ollama:11434`, fixed) |
+| `LOCAL_MODEL` | `gemma3:4b` | Any model installed in Ollama |
+| `ONLINE_SERVICE` | `gemini` | One of the keys of `ONLINE_SERVICES`, or `custom` |
+| `ONLINE_URL` | empty | Only for `custom`: the OpenAI-compatible address, ending in `/v1` |
+| `ONLINE_API_KEY` / `ONLINE_MODEL` | empty | For the online model |
+| `EMBEDDING_MODEL` | `intfloat/multilingual-e5-base` | A local sentence-transformers model |
+| `OCR_LANGS` | `ron+eng` | Tesseract languages |
+| `DOC_TYPES` | deed_of_sale, mortgage_deed, donation_contract, will, … | Allowed types; their displayed names are in `app/static/strings.js` |
+| `LOG_QUERIES` | `true` | Store searches in `search_log` |
+
+There is no limit on the number or size of uploaded files. The interface sends them in groups
+of at most 20 files or 200 MB, only so that progress shows early.
+
+All interface text is in `app/static/strings.js`; server error messages are in the Python files
+under `app/`.
+
+## 7. Running without Docker
+
+Needs Python 3.11+, `tesseract` (with the `ron` and `eng` data) and `ghostscript` for OCR,
+LibreOffice (`soffice`) for Word files, and [Ollama](https://ollama.com) for the local model.
+
+```bash
+python -m venv .venv
+.venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cpu
+.venv/bin/pip install -r requirements.txt
+cp .env.example .env
+ollama pull gemma3:4b
+.venv/bin/python -m app.main
+```
+
+The first start downloads the embedding model (about 1.1 GB) into the Hugging Face cache.
+Without LibreOffice, Word files can only be viewed as plain text; without Tesseract, scanned
+pages and images fail with a clear message.
+
+Folder import: `.venv/bin/python -m app.import_folder /path/to/archive` (`--no-wait` only queues
+the files).
+
+## 8. Complete isolation from the internet
+
+With the local model, the app needs no internet after installation. To guarantee it, put both
+containers on an internal network by adding to `docker-compose.yml`:
+
+```yaml
+networks:
+  default:
+    internal: true
+```
+
+Note: on an `internal` network, Docker no longer publishes ports to the host. You then need a
+proxy on a second network (or run the app without Docker, with a local Ollama). The online model
+and new model downloads stop working, by design.
+
+## 9. Tests and evaluation
+
+```bash
+.venv/bin/python -m pytest -q                  # or: docker compose run --rm app python -m pytest -q
+python -m tests.fixtures.generate              # 38 invented documents (8 in Romanian)
+python -m tests.run_eval                       # imports them into ./data-eval and prints the results
+python -m tests.run_eval --retrieval-only      # the same, without a language model
+```
+
+The tests use a fake embedder and a fake language model, so they run offline in a few seconds.
+The OCR tests are skipped when Tesseract is not installed. `run_eval` uses the real embedding
+model and the language model from the environment variables, and never touches the real
+archive.
+
+The test documents are **invented**. Never put real client documents in `tests/`.
+`tests/eval_queries.json` maps each request to the expected file names; real requests from
+`search_log` can be added over time.
+
+## 10. HTTP interface
+
+All routes answer local requests only (section 5).
+
+| Route | Purpose |
+|---|---|
+| `GET /api/health` | Status: version, number of documents and chunks, model provider |
+| `GET /api/session` | Document types and version, for the interface |
+| `POST /api/documents` | Upload (multipart `files[]`; optional `on_duplicate` = `refuse` / `keep` / `replace` and `replace_id`) |
+| `GET /api/documents` | Paginated list (`status`, `doc_type`, `page`, `page_size`, `sort`, `order`) |
+| `GET /api/documents/{id}` | One document |
+| `PATCH /api/documents/{id}` | Edit `title`, `doc_type`, `document_date` |
+| `DELETE /api/documents/{id}` | Delete |
+| `POST /api/documents/{id}/retry` | Reprocess a failed document |
+| `POST /api/search` | Search: `query`, optional `model: {provider, model}` |
+| `GET /api/search/models` | The models available for search |
+| `GET`/`PUT /api/settings` | Language model settings |
+| `POST /api/settings/test` | Test the settings (one small request with a Romanian date) |
+| `POST /api/settings/models` | List an online service's models |
+| `POST`/`GET /api/settings/local/pull` | Download a local model and follow its progress |
+| `GET /files/{id}/view` | `view.pdf` (viewing) |
+| `GET /files/{id}/original` | The original file |
+
+## 11. Releasing a new version
+
+1. Update `__version__` in `app/__init__.py` and add a section to `CHANGELOG.md`.
+2. Run the tests.
+3. Create and push a Git tag: `git tag v1.1.0 && git push origin v1.1.0`.
+4. On GitHub, *Releases → Draft a new release*, choose the tag and paste the notes from
+   `CHANGELOG.md`. GitHub attaches the `.zip` and `.tar.gz` source archives automatically.
+
+Customers update by unzipping the new version over the old one and running `actualizeaza`
+(update); see the [Installation guide](INSTALLATION.md#9-updating-to-a-new-version).
+
+## 12. Known limits
+
+- **Local model speed.** Measured on an Intel i7-1265U laptop, 16 GB of RAM, no dedicated
+  graphics card, with `gemma3:4b` and Ollama on the integrated graphics (Vulkan): about 25 s per
+  document and 25–75 s per search. On the CPU alone it is several times slower. With an NVIDIA
+  card or an online model: a few seconds.
+- **Small local model, small mistakes.** `gemma3:4b` filled in the title, type and date correctly
+  for all 8 Romanian test documents; its search reasons can occasionally misspell a name.
+  `gemma3:12b` is more accurate if memory allows.
+- The local model checks only the top 8 candidates (online: 15), so a document ranked 9–15 by
+  retrieval is not shown.
+- `#page=N` works in the PDF viewers of Chrome, Edge and Firefox; Safari may ignore it.
+- Vector search is exhaustive, in NumPy: fine up to about 50,000 chunks (roughly 5,000
+  documents). Beyond that, move to sqlite-vec or pgvector.
+- Numeric dates such as 03/04/2024 are read day-first (3 April).
+- Tested on Linux x86-64. The Docker image should also build on Windows (WSL 2) and on Apple
+  Silicon Macs, but this has not been verified yet.

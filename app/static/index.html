@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <title>Arhiva Notarială</title>
+  <script src="/static/theme.js"></script>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <!-- Shown only when the server cannot be reached at start -->
+  <main id="start-screen" class="start" hidden>
+    <div class="start-card">
+      <h1 data-i18n="appName"></h1>
+      <p id="start-error" class="error"></p>
+      <button type="button" id="start-retry" class="primary" data-i18n="start.retry"></button>
+    </div>
+  </main>
+
+  <!-- App -->
+  <div id="app" hidden>
+    <header class="topbar">
+      <span class="brand" data-i18n="appName"></span>
+      <nav class="tabs" role="tablist">
+        <button role="tab" data-tab="search" data-i18n="nav.search"></button>
+        <button role="tab" data-tab="add" data-i18n="nav.add"></button>
+        <button role="tab" data-tab="all" data-i18n="nav.all"></button>
+        <button role="tab" data-tab="settings" data-i18n="nav.settings"></button>
+      </nav>
+      <button type="button" class="theme-switch" role="switch" aria-checked="false">
+        <span class="theme-switch-label" data-i18n="theme.label"></span>
+        <span class="theme-switch-track" aria-hidden="true"><span class="theme-switch-knob"></span></span>
+      </button>
+    </header>
+
+    <!-- Search -->
+    <section id="tab-search" class="tab" hidden>
+      <form id="search-form" class="searchbar">
+        <input id="search-input" type="search" autocomplete="off" data-i18n-placeholder="search.placeholder">
+        <label for="search-model" class="visually-hidden" data-i18n="search.modelLabel"></label>
+        <select id="search-model" data-i18n-title="search.modelHelp"></select>
+        <button id="search-button" type="submit" class="primary" data-i18n="search.submit"></button>
+        <span id="search-spinner" class="spinner" hidden></span>
+      </form>
+      <p id="search-error" class="error banner" hidden></p>
+      <div class="split">
+        <div id="results" class="results">
+          <p class="muted" data-i18n="search.hint"></p>
+        </div>
+        <div class="viewer">
+          <div id="viewer-bar" class="viewer-bar" hidden>
+            <span id="viewer-title" class="viewer-title"></span>
+            <a id="viewer-newtab" target="_blank" rel="noopener" data-i18n="search.openNewTab"></a>
+            <a id="viewer-download" data-i18n="search.download"></a>
+          </div>
+          <iframe id="viewer-frame" title="Vizualizare document" hidden></iframe>
+          <div id="viewer-empty" class="viewer-empty" data-i18n="search.viewerEmpty"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Add files -->
+    <section id="tab-add" class="tab" hidden>
+      <div id="dropzone" class="dropzone">
+        <p class="drop-title" data-i18n="add.drop"></p>
+        <p class="muted" data-i18n="add.or"></p>
+        <label class="button primary">
+          <span data-i18n="add.pick"></span>
+          <input id="file-input" type="file" multiple accept=".pdf,.docx,.jpg,.jpeg,.png,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/jpeg,image/png" hidden>
+        </label>
+        <p id="add-limits" class="muted small"></p>
+      </div>
+      <div class="list-head">
+        <button id="add-clear" class="link" data-i18n="add.clear"></button>
+      </div>
+      <ul id="upload-list" class="upload-list"></ul>
+      <p id="upload-empty" class="muted" data-i18n="add.empty"></p>
+    </section>
+
+    <!-- All documents -->
+    <section id="tab-all" class="tab" hidden>
+      <div class="filters">
+        <select id="filter-status"></select>
+        <select id="filter-type"></select>
+        <span id="docs-range" class="muted"></span>
+        <button id="docs-prev" class="link" data-i18n="docs.prev"></button>
+        <button id="docs-next" class="link" data-i18n="docs.next"></button>
+      </div>
+      <p id="docs-error" class="error banner" hidden></p>
+      <table class="docs">
+        <thead>
+          <tr>
+            <th data-sort="title" data-i18n="docs.title"></th>
+            <th data-sort="doc_type" data-i18n="docs.type"></th>
+            <th data-sort="document_date" data-i18n="docs.date"></th>
+            <th data-sort="uploaded_at" data-i18n="docs.uploaded"></th>
+            <th data-sort="status" data-i18n="docs.status"></th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="docs-body"></tbody>
+      </table>
+      <p id="docs-empty" class="muted" data-i18n="docs.empty" hidden></p>
+    </section>
+
+    <!-- Settings -->
+    <section id="tab-settings" class="tab settings" hidden>
+      <form id="settings-form">
+        <h2 data-i18n="settings.heading"></h2>
+        <p class="muted" data-i18n="settings.intro"></p>
+
+        <fieldset class="choices">
+          <label class="choice">
+            <input type="radio" name="provider" value="local">
+            <span><strong data-i18n="settings.local"></strong><br><span class="muted" data-i18n="settings.localHelp"></span></span>
+          </label>
+          <label class="choice">
+            <input type="radio" name="provider" value="online">
+            <span><strong data-i18n="settings.online"></strong><br><span class="muted" data-i18n="settings.onlineHelp"></span></span>
+          </label>
+          <label class="choice">
+            <input type="radio" name="provider" value="off">
+            <span><strong data-i18n="settings.off"></strong><br><span class="muted" data-i18n="settings.offHelp"></span></span>
+          </label>
+        </fieldset>
+
+        <div id="settings-local" class="settings-group" hidden>
+          <label for="local-url" data-i18n="settings.localUrl"></label>
+          <input id="local-url" autocomplete="off">
+          <label for="local-model" data-i18n="settings.localModel"></label>
+          <div class="row">
+            <select id="local-model"></select>
+            <button type="button" id="local-refresh" data-i18n="settings.refresh"></button>
+          </div>
+          <p class="muted small" data-i18n="settings.downloadIntro"></p>
+          <ul id="local-suggestions" class="suggestions"></ul>
+          <p id="local-pull" class="small" hidden></p>
+        </div>
+
+        <div id="settings-online" class="settings-group" hidden>
+          <p class="warning" data-i18n="settings.onlineWarning"></p>
+          <label for="online-service" data-i18n="settings.service"></label>
+          <select id="online-service"></select>
+          <div id="online-url-row" hidden>
+            <label for="online-url" data-i18n="settings.serviceUrl"></label>
+            <input id="online-url" autocomplete="off" placeholder="https://…/v1">
+          </div>
+          <label for="online-key" data-i18n="settings.apiKey"></label>
+          <input id="online-key" type="password" autocomplete="off">
+          <p id="online-key-optional" class="muted small" data-i18n="settings.keyOptional" hidden></p>
+          <p class="muted small"><a id="online-key-link" target="_blank" rel="noopener noreferrer" data-i18n="settings.getKey"></a></p>
+          <label for="online-model" data-i18n="settings.onlineModel"></label>
+          <div class="row">
+            <select id="online-model"></select>
+            <button type="button" id="online-load" data-i18n="settings.loadModels"></button>
+          </div>
+        </div>
+
+        <p id="settings-message" class="small" hidden></p>
+        <div class="dialog-actions left">
+          <button type="button" id="settings-test" data-i18n="settings.test"></button>
+          <button type="submit" class="primary" data-i18n="settings.save"></button>
+        </div>
+      </form>
+      <p id="app-version" class="muted small version"></p>
+    </section>
+  </div>
+
+  <!-- Edit details dialog -->
+  <dialog id="edit-dialog">
+    <form id="edit-form" method="dialog">
+      <h2 data-i18n="edit.heading"></h2>
+      <label for="edit-title" data-i18n="edit.title"></label>
+      <input id="edit-title" required>
+      <label for="edit-type" data-i18n="edit.type"></label>
+      <select id="edit-type"></select>
+      <label for="edit-date" data-i18n="edit.date"></label>
+      <input id="edit-date" type="date">
+      <p id="edit-error" class="error" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" id="edit-cancel" data-i18n="edit.cancel"></button>
+        <button type="submit" class="primary" data-i18n="edit.save"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/static/strings.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

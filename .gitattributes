@@ -1,0 +1,5 @@
+# Windows scripts need CRLF line endings, shell scripts LF, whatever the checkout platform.
+*.bat text eol=crlf
+*.sh  text eol=lf
+*.png binary
+*.pdf binary
