@@ -181,8 +181,7 @@ begin
     Ask := RunInApp('set FARA_PAUZA=1&& set FARA_PORNIRE_DOCKER=1&& call "' +
       ExpandConstant('{app}\scripts\windows\backup.bat') + '"', SW_SHOW) <> 0;
   if Ask then
-    if SuppressibleMsgBox('Nu s-a putut face o copie de siguranță înainte de actualizare (de obicei pentru că Docker Desktop nu rulează).' +
-      #13#10#13#10 + 'Spețele din folderul arhivei nu sunt atinse de actualizare. Continuați fără copie de siguranță?',
+    if SuppressibleMsgBox('Nu s-a putut face o copie de siguranță înainte de actualizare (de obicei pentru că Docker Desktop nu rulează).' + #13#10#13#10 + 'Spețele din folderul arhivei nu sunt atinse de actualizare. Continuați fără copie de siguranță?',
       mbConfirmation, MB_YESNO, IDYES) = IDNO then
       Result := 'Actualizarea a fost oprită. Porniți Docker Desktop, așteptați „Engine running” și rulați din nou programul de instalare.';
 end;
