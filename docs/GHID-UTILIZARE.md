@@ -15,9 +15,10 @@ soluțiilor și corectarea detaliilor. Instalarea și întreținerea sunt descri
 5. [Lista tuturor spețelor](#5-lista-tuturor-spețelor)
 6. [Corectarea titlului și a datei](#6-corectarea-titlului-și-a-datei)
 7. [Alegerea modelului de limbaj](#7-alegerea-modelului-de-limbaj)
-8. [Mod luminos și mod întunecat](#8-mod-luminos-și-mod-întunecat)
-9. [Confidențialitate și siguranța datelor](#9-confidențialitate-și-siguranța-datelor)
-10. [Întrebări frecvente](#10-întrebări-frecvente)
+8. [Folderul arhivei](#8-folderul-arhivei)
+9. [Mod luminos și mod întunecat](#9-mod-luminos-și-mod-întunecat)
+10. [Confidențialitate și siguranța datelor](#10-confidențialitate-și-siguranța-datelor)
+11. [Întrebări frecvente](#11-întrebări-frecvente)
 
 ---
 
@@ -30,7 +31,8 @@ soluțiilor și corectarea detaliilor. Instalarea și întreținerea sunt descri
 3. **Deschideți** rezultatul: speța apare în dreapta, la pagina potrivită.
 
 Aplicația are patru file, în bara de sus: **Căutare**, **Adăugare fișiere**,
-**Toate spețele** și **Setări**. În dreapta barei se află comutatorul **Mod întunecat**.
+**Toate spețele** și **Setări**. În dreapta barei se află numele folderului arhivei deschise
+(vedeți [secțiunea 8](#8-folderul-arhivei)) și comutatorul **Mod întunecat**.
 
 ---
 
@@ -73,13 +75,17 @@ Un fișier poate conține:
 
 Spețele nu trebuie împărțite pe categorii. Aplicația le găsește după conținut.
 
+Fișierul este păstrat în folderul arhivei sub numele lui. Dacă există deja un fișier cu
+același nume, cel nou primește un număr, de exemplu *speta (2).pdf*; niciun fișier nu este
+suprascris.
+
 ### Ce se întâmplă după adăugare
 
 Fiecare fișier apare în listă, cu starea lui:
 
 | Stare | Înțeles |
 |---|---|
-| **Se încarcă** | Fișierul este copiat în arhivă |
+| **Se încarcă** | Fișierul este copiat în folderul arhivei |
 | **În așteptare** | Așteaptă la rând să fie citit |
 | **Se procesează** | Aplicația citește textul, recunoaște scanările și completează detaliile |
 | **Gata** | Fișierul este în arhivă și poate fi găsit la căutare |
@@ -205,9 +211,11 @@ Fila **Toate spețele** arată întreaga arhivă, câte 50 de fișiere pe pagin�
   *Eșuat*).
 - **Deschidere:** clic pe titlu.
 - **Editează:** corectează titlul și data direct în listă.
-- **Reîncearcă:** procesează din nou un fișier eșuat.
-- **Șterge:** elimină definitiv fișierul din arhivă. Aplicația cere confirmare. **Ștergerea
-  nu poate fi anulată** (decât prin restaurarea unei copii de siguranță).
+- **Reîncearcă:** procesează din nou un fișier eșuat (sau unul lăsat neterminat de alt
+  calculator, vedeți [secțiunea 8](#arhiva-pe-nas-mai-multe-calculatoare)).
+- **Șterge:** scoate speța din arhivă, după confirmare. Fișierul nu este distrus: este mutat
+  în subfolderul **Șterse** al folderului arhivei, de unde poate fi recuperat (vedeți
+  [Întrebări frecvente](#11-întrebări-frecvente)).
 
 Ținând mouse-ul deasupra unei date, aflați de unde provine: *data citită din document*,
 *data găsită în text*, *data setată manual* sau, dacă fișierul nu conține nicio dată,
@@ -283,7 +291,80 @@ schimba, scrieți una nouă; lăsat gol, câmpul păstrează cheia existentă.
 
 ---
 
-## 8. Mod luminos și mod întunecat
+## 8. Folderul arhivei
+
+Spețele sunt păstrate într-un **folder al arhivei**, ca fișiere obișnuite, sub numele lor.
+Numele folderului deschis apare în bara de sus, în dreapta; un clic pe el deschide **Setări**,
+unde, în secțiunea **Arhiva**, se văd locul folderului și numărul de spețe.
+
+În folder se află:
+
+- fișierele spețelor, sub numele cu care au fost adăugate;
+- subfolderul **Șterse**, cu fișierele șterse din aplicație;
+- un subfolder ascuns, **.arhiva**, cu titlul, data și indexul de căutare al fiecărei spețe.
+  Nu îl modificați și nu îl ștergeți: datorită lui, folderul se deschide pe orice calculator
+  imediat, fără ca spețele să fie procesate din nou.
+
+Implicit, aplicația folosește folderul *Arhiva Notarială* din locația **Acest calculator**
+(folderul `arhive` din folderul aplicației).
+
+### Alegerea altui folder
+
+1. În **Setări**, secțiunea **Arhiva**, apăsați **Schimbă folderul…**.
+2. Sus apar locațiile disponibile: **Acest calculator** și, dacă a fost configurat, NAS-ul
+   biroului. Deschideți un folder cu un clic; **Înapoi la folderul părinte** urcă un nivel.
+   Folderele marcate *arhivă* au mai fost folosite de aplicație.
+3. Pentru o arhivă nouă, scrieți un nume în caseta de jos și apăsați **Creează folderul**.
+4. Apăsați **Deschide acest folder**. Un folder care nu este încă arhivă devine una nouă, goală
+   (aplicația cere confirmare).
+
+Folderul nu poate fi schimbat cât timp acest calculator procesează fișiere. Setările (modelul
+de limbaj, cheia API) și istoricul căutărilor aparțin calculatorului: nu se schimbă odată cu
+folderul și nu sunt puse în el.
+
+### Predarea unei arhive altcuiva
+
+Copiați **folderul întreg** (cu tot ce conține) pe un disc extern sau un stick. Persoana care
+îl primește îl pune în folderul `arhive` al aplicației ei, apoi îl deschide cu
+**Schimbă folderul…**. Spețele apar imediat, cu titlurile, datele și corecturile făcute; nimic
+nu este procesat din nou.
+
+### Fișiere puse direct în folder
+
+Fișierele copiate în folderul arhivei din afara aplicației (de exemplu din File Explorer sau
+Finder) **nu** sunt adăugate automat. Apăsați **Importă fișierele din folder**: aplicația
+caută fișierele PDF, Word, JPG și PNG care nu sunt încă în arhivă (în afară de cele din
+*Șterse*) și le adaugă acolo unde sunt, fără să le copieze. Fiecare fișier nou este procesat
+o singură dată, pe calculatorul care l-a importat.
+
+Nu redenumiți și nu mutați fișierele care sunt deja în arhivă: aplicația nu le mai găsește
+(speța rămâne în listă, dar fișierul nu se mai deschide). Readuceți fișierul la numele și locul
+inițial.
+
+### Arhiva pe NAS (mai multe calculatoare)
+
+Dacă biroul are un NAS configurat (vedeți
+[Ghidul de instalare](INSTALARE.md#11-arhiva-pe-nas)), aplicația se instalează pe fiecare
+calculator și fiecare deschide **același folder** de pe NAS. Atunci:
+
+- fiecare calculator vede spețele adăugate de celelalte, în cel mult un minut; butonul
+  **Sincronizează acum** le aduce imediat, iar fila *Toate spețele* le aduce la fiecare
+  deschidere;
+- un fișier este procesat o singură dată, pe calculatorul care l-a adăugat; celelalte primesc
+  rezultatul gata făcut;
+- corecturile de titlu și dată și ștergerile ajung și ele pe celelalte calculatoare. Dacă două
+  persoane corectează aceeași speță în același timp, rămâne ultima salvare;
+- fiecare calculator își păstrează propriile setări și propriul istoric al căutărilor.
+
+Dacă un calculator a fost oprit în timp ce procesa un fișier, după 30 de minute fișierul poate
+fi procesat de pe alt calculator: în *Toate spețele*, apăsați **Reîncearcă** lângă el.
+
+Dacă NAS-ul nu este accesibil (rețea căzută, NAS oprit), apare un mesaj în **Setări** și în
+bara de sus. Aplicația reîncearcă singură în fiecare minut.
+
+---
+
+## 9. Mod luminos și mod întunecat
 
 ![Căutare în modul întunecat](imagini/cautare-mod-intunecat.png)
 
@@ -293,9 +374,11 @@ calculatorului. Fișierele deschise își păstrează culorile originale.
 
 ---
 
-## 9. Confidențialitate și siguranța datelor
+## 10. Confidențialitate și siguranța datelor
 
-- Spețele, detaliile lor și indexul de căutare sunt păstrate **doar pe acest calculator**.
+- Spețele, detaliile lor și indexul de căutare sunt păstrate **doar în folderul arhivei**: pe
+  acest calculator sau, dacă biroul îl folosește, pe NAS-ul biroului. Oricine are acces la
+  folder poate citi spețele; dați-l doar persoanelor care au dreptul să le vadă.
 - Cu modelul local, **nicio informație** nu este trimisă pe internet. Aplicația funcționează și
   fără conexiune la internet.
 - Aplicația poate fi deschisă **doar de pe acest calculator**: nici alte calculatoare din rețea,
@@ -304,13 +387,15 @@ calculatorului. Fișierele deschise își păstrează culorile originale.
 - **Copiile de siguranță** se fac cu scriptul `backup` (vedeți
   [Ghidul de instalare](INSTALARE.md#8-copii-de-siguranță-și-restaurare)). Persoana responsabilă
   cu calculatorul ar trebui să le facă regulat și să le păstreze și în afara calculatorului.
+  O arhivă de pe NAS se salvează împreună cu restul NAS-ului.
 
 ---
 
-## 10. Întrebări frecvente
+## 11. Întrebări frecvente
 
 **Pot folosi aplicația de pe alt calculator sau de pe telefon?**
-Nu. Arhiva este disponibilă doar pe calculatorul pe care este instalată.
+De pe telefon, nu. Pe alt calculator, da: instalați aplicația și acolo, apoi deschideți același
+folder de pe NAS sau o copie a folderului (vedeți [secțiunea 8](#8-folderul-arhivei)).
 
 **Ce se întâmplă dacă se oprește calculatorul în timp ce fișierele se procesează?**
 Nimic grav. La următoarea pornire, procesarea continuă de unde a rămas.
@@ -337,9 +422,13 @@ Nu. Spețele nu se împart pe categorii; aplicația le găsește după conținut
 Corectați-o cu **Editează** (secțiunea 6). Data corectată manual rămâne neschimbată.
 
 **Am șters o speță din greșeală.**
-Ștergerea este definitivă. Fișierul poate fi recuperat doar dintr-o copie de siguranță
-(scriptul `restaurare`), dar restaurarea readuce **întreaga** arhivă la momentul copiei. Cel mai
-simplu este să adăugați din nou fișierul original, dacă îl mai aveți.
+Fișierul este în subfolderul **Șterse** al folderului arhivei. Mutați-l înapoi în folderul
+arhivei și apăsați **Importă fișierele din folder** (în **Setări**). Speța este procesată din
+nou, deci titlul și data corectate manual trebuie corectate încă o dată.
+
+**Pot goli folderul „Șterse”?**
+Da. Fișierele de acolo nu mai fac parte din arhivă; ștergeți-le când sunteți sigur că nu mai
+aveți nevoie de ele.
 
 **Pot adăuga spețe în limba engleză?**
 Da. Aplicația este gândită pentru spețe în limba română, dar recunoaște și texte în engleză.

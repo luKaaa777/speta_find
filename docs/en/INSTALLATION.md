@@ -20,10 +20,11 @@ in parentheses the first time each one appears.
 8. [Backups and restore](#8-backups-and-restore)
 9. [Updating to a new version](#9-updating-to-a-new-version)
 10. [Importing an existing archive](#10-importing-an-existing-archive)
-11. [Advanced configuration](#11-advanced-configuration)
-12. [Uninstalling](#12-uninstalling)
-13. [Troubleshooting](#13-troubleshooting)
-14. [Useful commands](#14-useful-commands)
+11. [Archive on a NAS](#11-archive-on-a-nas)
+12. [Advanced configuration](#12-advanced-configuration)
+13. [Uninstalling](#13-uninstalling)
+14. [Troubleshooting](#14-troubleshooting)
+15. [Useful commands](#15-useful-commands)
 
 ---
 
@@ -43,8 +44,12 @@ Two components run on the computer:
 | `app` | The application itself: interface, archive, search |
 | `ollama` | The local language model (`gemma3:4b`), which reads the spețe and checks search results |
 
-The data (database and files) is kept in a **Docker volume** named `arhiva-notariala_date`,
-separate from the app folder, so updates and reinstalls never touch the spețe.
+The spețe are kept as ordinary files in the **archive folder**: by default
+`arhive/Arhiva Notarială` inside the app folder, or on the office NAS
+([section 11](#11-archive-on-a-nas)). Their titles, dates and search index are kept there too,
+in a hidden `.arhiva` subfolder, so the folder can be copied to another computer and used
+straight away. The app's settings and its local copy of the index are in a **Docker volume**
+named `arhiva-notariala_date`. Updates and reinstalls touch neither the folder nor the volume.
 
 ### Requirements
 
@@ -171,7 +176,8 @@ bash scripts/linux-macos/instaleaza.sh
 ### What the installer does
 
 1. Checks that Docker is installed and running.
-2. Creates the configuration file `.env` (from `.env.example`) if it does not exist.
+2. Creates the configuration file `.env` (from `.env.example`) if it does not exist, and the
+   `arhive` folder.
 3. Builds the app and starts both components (this downloads most of the data and takes the
    longest).
 4. Downloads the local language model **gemma3:4b** (3.3 GB, once).
@@ -200,7 +206,7 @@ where it stopped and deletes no data.
    **Caută** (Search). It must appear under *Rezultate potrivite* (Matches) and open on the
    right.
 5. At the bottom of **Setări** (Settings), the installed version is shown (for example
-   *versiunea 1.0.0*).
+   *versiunea 1.1.0*).
 
 The installation is complete. Show the staff the [User guide](USER-GUIDE.md).
 
@@ -285,8 +291,9 @@ point the app at it:
 |---|---|
 | `scripts\windows\backup.bat` | `bash scripts/linux-macos/backup.sh` |
 
-The script stops the app for a few seconds, copies the **whole archive** (database, every
-file, settings) into one file and starts the app again. The copy appears in the app's
+The script stops the app for a few seconds, copies the **`arhive` folder** (every archive on
+this computer, with its spețe and index) and the **data volume** (settings, search history) into
+one file, and starts the app again. The copy appears in the app's
 `backups` folder, named with the date and time, for example
 `backups/arhiva-2026-12-12_18-30.tar.gz`.
 
@@ -298,6 +305,8 @@ Recommendations:
 - Backups contain every speță in the archive and, if an online model is configured, its API key. Treat
   them as confidentially as the originals.
 - Now and then, check that a backup can be restored (for example on another computer).
+- An archive on a **NAS** is not included: back it up with the NAS's own tools (for example a
+  scheduled copy to an external drive or another location), like the office's other data.
 
 ### Restore
 
@@ -312,12 +321,17 @@ Recommendations:
 3. Confirm by typing `DA` (yes).
 
 Before restoring, the current archive is saved automatically in `backups`, so a restore can be
-undone by restoring that copy.
+undone by restoring that copy. Backups made with version 1.0 can be restored too.
 
 ### Moving to another computer
 
 Install the app on the new computer (steps 2–4), copy the backup file into its `backups`
 folder and run `restaurare` (restore).
+
+To move only the spețe, it is enough to copy the archive folder (for example
+`arhive/Arhiva Notarială`, with everything in it) into the new computer's `arhive` folder and
+open it from **Setări › Arhiva › Schimbă folderul…** (Settings › Archive › Change folder).
+Nothing is processed again. The settings (language model, API key) are then set up by hand.
 
 ---
 
@@ -332,7 +346,14 @@ folder and run `restaurare` (restore).
    | `scripts\windows\actualizeaza.bat` | `bash scripts/linux-macos/actualizeaza.sh` |
 
 The script first makes a **backup**, then rebuilds and restarts the app. The spețe and
-settings are kept. The new version is shown at the bottom of **Setări** (Settings). What
+settings are kept. Do not unzip the new version into a new folder: the spețe are in the app
+folder's `arhive` subfolder.
+
+> **From 1.0 to 1.1.** At the first start, the existing spețe are copied automatically into the
+> archive folder `arhive/Arhiva Notarială`, under their original names, with their titles,
+> dates and index (nothing is processed again). The old copy stays in the data volume as a
+> safety measure, so the archive temporarily takes twice the disk space. Once you have checked
+> that the spețe open, you can delete it: `docker compose exec app rm -rf /app/data/files`. The new version is shown at the bottom of **Setări** (Settings). What
 changed in each version: [CHANGELOG.md](../../CHANGELOG.md).
 
 > If you edited `docker-compose.yml` (for example for an NVIDIA card), make the same edit
@@ -342,29 +363,96 @@ changed in each version: [CHANGELOG.md](../../CHANGELOG.md).
 
 ## 10. Importing an existing archive
 
-**From the interface (recommended for a few hundred files).** In **Adăugare fișiere** (Add
-files), click *Alegeți fișiere* (Choose files), open the folder, select everything (Ctrl+A, on
-a Mac Cmd+A) and confirm. There is no limit on number or size. Processing continues in the
-background, and each file shows its progress.
+**From the interface (a few hundred files).** In **Adăugare fișiere** (Add files), click
+*Alegeți fișiere* (Choose files), open the folder, select everything (Ctrl+A, on a Mac Cmd+A)
+and confirm. There is no limit on number or size. The files are copied into the archive folder;
+processing continues in the background, and each file shows its progress.
 
-**From the command line (for large folders with subfolders).** From the app folder, in a
-terminal (on Windows: a *Command Prompt* opened in the app folder):
+**Straight into the archive folder (large folders with subfolders).**
 
-```bash
-docker compose cp "PATH/TO/ARCHIVE" app:/app/data/import
-docker compose exec app python -m app.import_folder /app/data/import
-docker compose exec -u 0 app rm -rf /app/data/import
-```
+1. Copy the files, with their subfolders, into the archive folder: by default
+   `arhive/Arhiva Notarială` inside the app folder (or the archive folder on the NAS).
+2. In the app, **Setări › Arhiva › Importă fișierele din folder** (Settings › Archive › Import
+   the folder's files).
 
-The command walks every subfolder, adds each PDF, DOCX, JPG and PNG, skips duplicates and
-prints how many files were added, how many were already in the archive and which could not be
-read (with the reason). The last command deletes the temporary copy; the files stay in the
-archive. With the local model, processing takes about 30 seconds per file, so leave the
-computer on overnight for thousands of files.
+The app adds every PDF, DOCX, JPG and PNG where it is (subfolders are kept), skips duplicates
+and shows how many files were added and how many could not be read. With the local model,
+processing takes about 30 seconds per file, so leave the computer on overnight for thousands of
+files.
 
 ---
 
-## 11. Advanced configuration
+## 11. Archive on a NAS
+
+A **NAS** (a file server on the office network, for example Synology or QNAP) lets several
+computers work with the same archive. The app is installed on every computer, and each one opens
+the same folder on the NAS:
+
+- a file is processed only once, on the computer that added it; the other computers receive its
+  title, date and index ready-made, within a minute;
+- the NAS holds only files, with no shared database. Every computer keeps a local copy of the
+  index and updates it from the folder. A network outage, or a computer switched off mid-work,
+  cannot damage the archive;
+- settings (language model, API key) and search history stay on each computer.
+
+Docker connects to the NAS folder itself, the same way on Windows, macOS and Linux; no mapped
+network drive is needed.
+
+### On the NAS
+
+1. Create a shared folder, for example `spete`, reachable over **SMB** (also called “Windows
+   file sharing”).
+2. Create a user, for example `arhiva`, with read and write access to this folder. Give access
+   only to people entitled to see the spețe: anyone who can open the folder can read them.
+3. Note the NAS's IP address, for example `192.168.1.10`. It is best if the address is fixed
+   (reserved in the router).
+
+### On every computer
+
+1. Open the `.env` file in the app folder (with Notepad or TextEdit). In the *NAS* block, remove
+   the `#` at the start of the lines and fill them in:
+
+   ```ini
+   COMPOSE_FILE=docker-compose.yml:docker-compose.nas.yml
+   COMPOSE_PATH_SEPARATOR=:
+   NAS_NUME=NAS birou
+   NAS_ADRESA=192.168.1.10
+   NAS_DOSAR=spete
+   NAS_UTILIZATOR=arhiva
+   NAS_PAROLA=the user's password
+   ```
+
+   `NAS_NUME` is the name the NAS is shown under in the app. The password must not contain
+   commas.
+2. Run `porneste` (start), or `docker compose up -d`.
+3. In the app, **Setări › Arhiva › Schimbă folderul…** (Settings › Archive › Change folder),
+   choose the NAS, create or choose the archive folder and press **Deschide acest folder** (Open
+   this folder). On the other computers, choose **the same** folder.
+
+**Existing spețe.** If a computer already has spețe, first copy its `arhive/Arhiva Notarială`
+folder (with everything in it) to the NAS, then open the copy from the app: nothing is processed
+again. From then on, use only the copy on the NAS.
+
+**Changing the NAS address or password.** After editing `.env`, Docker has to reconnect:
+
+```bash
+docker compose down
+docker volume rm arhiva-notariala_nas
+docker compose up -d
+```
+
+**Good to know.**
+
+- The NAS must be on when the app starts. If it was not, start the app with `porneste` once the
+  NAS is available.
+- If the NAS becomes unreachable while working, the app shows a message in **Setări**
+  (Settings) and in the top bar and tries again by itself every minute.
+- Do not open the same archive folder on two computers that do not share the NAS (for example
+  two copies on different USB sticks, changed separately): the copies are not merged.
+
+---
+
+## 12. Advanced configuration
 
 The basic settings are made in the app (**Setări**, Settings). The `.env` file in the app
 folder holds a few more options, explained in [`.env.example`](../../.env.example). After
@@ -380,12 +468,14 @@ To isolate it completely, the components can be put on a Docker network with no 
 (`internal: true`); the online model and new model downloads then stop working. See the
 [technical documentation](TECHNICAL.md#8-complete-isolation-from-the-internet).
 
-**Access from other computers** is not supported: the app has no login, and opening it to the
-network would expose the archive to everyone on it.
+**Access from other computers.** Opening the app over the network is not supported: the app
+has no login, and it would expose the archive to everyone on the network. For several
+computers, install the app on each one and use an archive on a NAS
+([section 11](#11-archive-on-a-nas)).
 
 ---
 
-## 12. Uninstalling
+## 13. Uninstalling
 
 **Stop, keeping the data** (the app can be reinstalled at any time with `instaleaza`):
 
@@ -393,20 +483,23 @@ network would expose the archive to everyone on it.
 docker compose down
 ```
 
-**Remove everything, including all spețe.** Make a backup first! This cannot be undone:
+**Remove everything.** Make a backup first! This cannot be undone:
 
 ```bash
 docker compose down --volumes --rmi all
 ```
 
-Then delete the app folder and the desktop shortcut. Docker Desktop is uninstalled like any
+This removes the settings and the local index, but not the spețe, which are in the `arhive`
+folder. Deleting the app folder afterwards (and the desktop shortcut) deletes the spețe on this
+computer too; move the `arhive` folder somewhere else first if you want to keep them. An archive
+on a NAS is not touched. Docker Desktop is uninstalled like any
 other program.
 
 Run these commands in a terminal opened in the app folder.
 
 ---
 
-## 13. Troubleshooting
+## 14. Troubleshooting
 
 **“Docker nu rulează” / “Docker Desktop nu ruleaza”** (Docker is not running)
 Start Docker Desktop, wait for *Engine running* and run the script again.
@@ -450,6 +543,20 @@ is normal for the local model.
 The reason is shown under the file (for example a password-protected PDF or a damaged
 file). Once fixed, click **Reîncearcă** (Retry) or add the file again.
 
+**The app does not start after setting up the NAS**
+The output of `porneste` (or of `docker compose up -d`) shows the cause: *Permission denied*
+means a wrong user or password; *Host is down* or *No route to host*, a wrong address or a NAS
+that is switched off. Fix `.env`, then reconnect (the commands in
+[section 11](#11-archive-on-a-nas)).
+
+**“Folderul arhivei nu poate fi accesat”** (the archive folder cannot be reached), or *nu poate
+fi citit* (cannot be read)
+The NAS is off or the network is down. The app tries again by itself every minute. If the
+problem remains once the NAS is back, run `porneste` (start).
+
+**Linux: the app cannot write to the `arhive` folder**
+Run `instaleaza` again: it gives the app permission to write to the folder.
+
 **The disk is full**
 Docker keeps old versions of the app after updates. Free space with `docker image prune`
 (the spețe are not affected).
@@ -467,7 +574,7 @@ sent for support.
 
 ---
 
-## 14. Useful commands
+## 15. Useful commands
 
 Run them all from a terminal opened in the app folder.
 

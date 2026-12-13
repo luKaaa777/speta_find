@@ -22,6 +22,7 @@
   <div id="app" hidden>
     <header class="topbar">
       <span class="brand" data-i18n="appName"></span>
+      <button type="button" id="archive-badge" class="archive-badge" data-i18n-title="archive.badgeTitle" hidden></button>
       <nav class="tabs" role="tablist">
         <button role="tab" data-tab="search" data-i18n="nav.search"></button>
         <button role="tab" data-tab="add" data-i18n="nav.add"></button>
@@ -104,6 +105,40 @@
 
     <!-- Settings -->
     <section id="tab-settings" class="tab settings" hidden>
+      <div class="archive-settings">
+        <h2 data-i18n="archive.heading"></h2>
+        <p class="muted" data-i18n="archive.intro"></p>
+        <div class="archive-current">
+          <strong id="archive-name"></strong>
+          <span id="archive-where" class="muted small"></span>
+          <span id="archive-count" class="muted small"></span>
+        </div>
+        <p id="archive-error" class="error" hidden></p>
+        <div class="row wrap">
+          <button type="button" id="archive-change" data-i18n="archive.change"></button>
+          <button type="button" id="archive-import" data-i18n="archive.import"></button>
+          <button type="button" id="archive-sync" data-i18n="archive.sync"></button>
+        </div>
+        <p id="archive-message" class="small" hidden></p>
+
+        <div id="archive-picker" class="picker" hidden>
+          <h3 data-i18n="archive.pickerHeading"></h3>
+          <p class="muted small" data-i18n="archive.pickerHelp"></p>
+          <div id="picker-roots" class="picker-roots" role="tablist"></div>
+          <p id="picker-location" class="picker-location"></p>
+          <ul id="picker-folders" class="picker-folders"></ul>
+          <div class="row">
+            <input id="picker-new-name" autocomplete="off" data-i18n-placeholder="archive.newName">
+            <button type="button" id="picker-create" data-i18n="archive.create"></button>
+          </div>
+          <p id="picker-error" class="error small" hidden></p>
+          <div class="dialog-actions left">
+            <button type="button" id="picker-cancel" data-i18n="archive.cancel"></button>
+            <button type="button" id="picker-open" class="primary" data-i18n="archive.openHere"></button>
+          </div>
+        </div>
+      </div>
+
       <form id="settings-form">
         <h2 data-i18n="settings.heading"></h2>
         <p class="muted" data-i18n="settings.intro"></p>

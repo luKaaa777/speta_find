@@ -188,6 +188,28 @@ dialog h2 { margin-bottom: 8px; font-size: 18px; }
 .settings .row select { flex: 1; }
 .suggestions { margin: 4px 0; padding-left: 18px; font-size: 14px; }
 .suggestions li { margin: 4px 0; }
+/* Archive folder */
+.archive-badge { border: 1px solid var(--line); background: var(--panel); color: var(--muted); font-size: 13px; padding: 3px 10px; border-radius: 12px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.archive-badge.warn { color: var(--danger); border-color: var(--error-line); background: var(--error-bg); }
+.archive-settings { margin-bottom: 36px; padding-bottom: 28px; border-bottom: 1px solid var(--line); }
+.archive-current { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 12px 0; }
+.archive-current strong { font-size: 16px; }
+.settings .row.wrap { flex-wrap: wrap; max-width: none; }
+.picker { margin-top: 16px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.picker h3 { margin: 0 0 4px; font-size: 16px; }
+.picker-roots { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.picker-roots button[aria-selected="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.picker-roots button.unavailable { color: var(--muted); }
+.picker-location { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.picker-folders { list-style: none; margin: 0 0 12px; padding: 0; max-height: 280px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; }
+.picker-folders li { border-bottom: 1px solid var(--line); }
+.picker-folders li:last-child { border-bottom: none; }
+.picker-folders li.muted { padding: 10px 12px; }
+.picker-folders .folder { display: flex; align-items: center; gap: 8px; width: 100%; border: none; border-radius: 0; background: none; text-align: left; padding: 8px 12px; }
+.picker-folders .folder:hover { background: var(--accent-soft); }
+.picker-folders .folder .badge { margin-left: auto; }
+.folder-icon { width: 14px; height: 11px; border: 2px solid var(--muted); border-radius: 2px; flex: none; }
+
 .warning { background: var(--notice-bg); border: 1px solid var(--notice-line); padding: 8px 10px; border-radius: 6px; font-size: 14px; }
 .ok { color: var(--ok); }
 .dialog-actions.left { justify-content: flex-start; margin-top: 16px; }
@@ -248,3 +270,5 @@ dialog h2 { margin-bottom: 8px; font-size: 18px; }
 /* Choice shown when an uploaded file is already in the archive */
 .duplicate-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 button.danger { color: var(--danger); border-color: var(--danger); }
+.picker .row input { flex: 1; }
+.picker .row button { white-space: nowrap; }

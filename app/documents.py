@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import sqlite3
 import uuid
 from datetime import date
 from typing import Any
 
-from . import storage
+from . import archive, storage
 from .config import get_settings
 from .db import get_conn, now_iso, transaction
 
@@ -25,8 +26,18 @@ class DocumentError(Exception):
         self.status = status
 
 
+# A document row, plus whether this computer has a job for it.
+SELECT_DOCUMENT = (
+    "SELECT documents.*, EXISTS (SELECT 1 FROM jobs WHERE jobs.document_id = documents.id"
+    " AND jobs.state IN ('queued', 'running')) AS local_job FROM documents"
+)
+
+
 def _row_to_dict(row: sqlite3.Row) -> dict[str, Any]:
     d = dict(row)
+    local_job = bool(d.pop("local_job", False))
+    # Failed, or left half-done by another computer long ago (see retry_document).
+    d["can_retry"] = d["status"] == "failed" or (not local_job and archive.is_stale(d))
     for key in ("parties", "addresses", "reference_numbers"):
         try:
             d[key] = json.loads(d[key]) if d.get(key) else []
@@ -41,12 +52,18 @@ ON_DUPLICATE = ("refuse", "keep", "replace")
 
 
 def add_document(
-    filename: str, source: storage.Source, on_duplicate: str = "refuse", replace_id: str | None = None
+    filename: str,
+    source: storage.Source,
+    on_duplicate: str = "refuse",
+    replace_id: str | None = None,
+    in_place: str | None = None,
 ) -> dict[str, Any]:
-    """Store one uploaded file and queue it for ingestion.
+    """Put one file into the open archive folder and queue it for processing.
 
     `source` is the file's bytes or a seekable binary file. There is no size limit: the
     file is hashed and copied in chunks, so a large scan never has to fit in memory.
+    `in_place` is the path of a file that is already in the archive folder (the import of a
+    folder's existing files): it is registered where it is instead of being copied.
 
     on_duplicate, when the same file (same SHA-256) is already in the archive:
       refuse  - do not add it (the default; staff then choose what to do),
@@ -57,6 +74,7 @@ def add_document(
     """
     if on_duplicate not in ON_DUPLICATE:
         raise DocumentError("invalid_option", "Opțiune necunoscută pentru un fișier care există deja în arhivă.", 400)
+    archive.current()  # fails clearly when no archive folder is available
     stream = storage.as_stream(source)
     sha, size = _hash_and_size(stream)
     if size == 0:
@@ -72,7 +90,7 @@ def add_document(
     doc_id = str(uuid.uuid4())
     ts = now_iso()
 
-    with get_conn() as conn:
+    with archive.lock(), get_conn() as conn:
         existing = conn.execute(
             "SELECT id FROM documents WHERE sha256 = ? ORDER BY uploaded_at", (sha,)
         ).fetchone()
@@ -88,23 +106,27 @@ def add_document(
                 )
         elif existing and on_duplicate == "refuse":
             return _duplicate(filename, existing["id"])
-        storage.save_original(doc_id, mime, stream)
+        rel = in_place or storage.save_original(filename, kind, stream)
         try:
             with transaction(conn):
                 conn.execute(
                     "INSERT INTO documents (id, original_filename, mime_type, sha256, size_bytes,"
-                    " status, uploaded_at, updated_at) VALUES (?, ?, ?, ?, ?, 'queued', ?, ?)",
-                    (doc_id, filename, mime, sha, size, ts, ts),
+                    " status, uploaded_at, updated_at, file_path) VALUES (?, ?, ?, ?, ?, 'queued', ?, ?, ?)",
+                    (doc_id, filename, mime, sha, size, ts, ts, rel),
                 )
                 conn.execute(
                     "INSERT INTO jobs (document_id, state, created_at) VALUES (?, 'queued', ?)",
                     (doc_id, ts),
                 )
+            archive.publish(doc_id)  # other computers see it at once, as being processed
         except BaseException:
-            storage.delete_files(doc_id)
+            conn.execute("DELETE FROM documents WHERE id = ?", (doc_id,))
+            archive.remove_derived(doc_id)
+            if not in_place:
+                archive.current().original_path(rel).unlink(missing_ok=True)
             raise
 
-    result: dict[str, Any] = {"id": doc_id, "filename": filename, "status": "queued"}
+    result: dict[str, Any] = {"id": doc_id, "filename": filename, "status": "queued", "file_path": rel}
     if on_duplicate == "replace":
         # The new copy is safely stored first; only then does the old one go.
         delete_document(replace_id)
@@ -138,7 +160,7 @@ def _duplicate(filename: str, existing_id: str | None) -> dict[str, Any]:
 
 def get_document(doc_id: str) -> dict[str, Any]:
     with get_conn() as conn:
-        row = conn.execute("SELECT * FROM documents WHERE id = ?", (doc_id,)).fetchone()
+        row = conn.execute(f"{SELECT_DOCUMENT} WHERE id = ?", (doc_id,)).fetchone()
     if row is None:
         raise DocumentError("not_found", "Acest document nu (mai) există.", 404)
     return _row_to_dict(row)
@@ -170,7 +192,7 @@ def list_documents(
     with get_conn() as conn:
         total = conn.execute(f"SELECT COUNT(*) FROM documents {clause}", params).fetchone()[0]
         rows = conn.execute(
-            f"SELECT * FROM documents {clause} ORDER BY {order_by} LIMIT ? OFFSET ?",
+            f"{SELECT_DOCUMENT} {clause} ORDER BY {order_by} LIMIT ? OFFSET ?",
             [*params, page_size, (page - 1) * page_size],
         ).fetchall()
     return {
@@ -219,25 +241,30 @@ def update_document(doc_id: str, changes: dict[str, Any]) -> dict[str, Any]:
         raise DocumentError("nothing_to_change", "Nu era nimic de modificat.")
     sets.append("updated_at = ?")
     params.append(now_iso())
-    with get_conn() as conn:
-        conn.execute(f"UPDATE documents SET {', '.join(sets)} WHERE id = ?", [*params, doc_id])
+    with archive.lock():
+        with get_conn() as conn:
+            conn.execute(f"UPDATE documents SET {', '.join(sets)} WHERE id = ?", [*params, doc_id])
+        archive.publish(doc_id)
     return get_document(doc_id)
 
 
 def retry_document(doc_id: str) -> dict[str, Any]:
-    doc = get_document(doc_id)
-    if doc["status"] != "failed":
+    """Process a failed document again; also one that another computer started long ago
+    and never finished (it was switched off, say)."""
+    if not get_document(doc_id)["can_retry"]:
         raise DocumentError("not_failed", "Doar documentele eșuate pot fi reîncercate.", 409)
     ts = now_iso()
-    with get_conn() as conn, transaction(conn):
-        conn.execute(
-            "UPDATE documents SET status = 'queued', error = NULL, updated_at = ? WHERE id = ?",
-            (ts, doc_id),
-        )
-        conn.execute(
-            "INSERT INTO jobs (document_id, state, created_at) VALUES (?, 'queued', ?)",
-            (doc_id, ts),
-        )
+    with archive.lock():
+        with get_conn() as conn, transaction(conn):
+            conn.execute(
+                "UPDATE documents SET status = 'queued', error = NULL, updated_at = ? WHERE id = ?",
+                (ts, doc_id),
+            )
+            conn.execute(
+                "INSERT INTO jobs (document_id, state, created_at) VALUES (?, 'queued', ?)",
+                (doc_id, ts),
+            )
+        archive.publish(doc_id)
     from .ingest.worker import notify_worker
 
     # Read before waking the worker: the answer is the state this call set ("queued"),
@@ -248,11 +275,52 @@ def retry_document(doc_id: str) -> dict[str, Any]:
 
 
 def delete_document(doc_id: str) -> None:
-    get_document(doc_id)
-    with get_conn() as conn:
-        # Chunks, FTS rows (via triggers) and jobs go with it (ON DELETE CASCADE).
-        conn.execute("DELETE FROM documents WHERE id = ?", (doc_id,))
-    storage.delete_files(doc_id)
+    """Take a document out of the archive. Its file is moved to the folder's Șterse
+    subfolder, so it can still be recovered by hand."""
+    doc = get_document(doc_id)
+    with archive.lock():
+        archive.move_to_deleted(doc.get("file_path"))
+        archive.remove_derived(doc_id)
+        with get_conn() as conn:
+            # Chunks, FTS rows (via triggers) and jobs go with it (ON DELETE CASCADE).
+            conn.execute("DELETE FROM documents WHERE id = ?", (doc_id,))
     from .embeddings import get_index
 
     get_index().sync()
+
+
+def import_existing() -> dict[str, Any]:
+    """Add the files already in the archive folder that are not in the archive yet (where
+    they are: nothing is copied). Șterse/ and hidden folders are left out."""
+    from pathlib import Path
+
+    current = archive.current()
+    with get_conn() as conn:
+        known = {r[0] for r in conn.execute("SELECT file_path FROM documents WHERE file_path IS NOT NULL")}
+    found: list[str] = []
+    for dirpath, dirnames, filenames in os.walk(current.root):
+        here = Path(dirpath).relative_to(current.root)
+        dirnames[:] = sorted(
+            d for d in dirnames if not d.startswith(".") and not (here == Path(".") and d == archive.DELETED_DIR)
+        )
+        for name in sorted(filenames):
+            if name.startswith(".") or Path(name).suffix.lower() not in storage.SUPPORTED_EXTENSIONS:
+                continue
+            rel = (here / name).as_posix()
+            if rel not in known:
+                found.append(rel)
+    added, duplicates, refused = 0, [], []
+    for rel in found:
+        try:
+            with current.original_path(rel).open("rb") as fh:
+                result = add_document(Path(rel).name, fh, in_place=rel)
+        except OSError:
+            refused.append({"file": rel, "message": "Fișierul nu a putut fi citit."})
+            continue
+        if "id" in result:
+            added += 1
+        elif result.get("error") == "duplicate":
+            duplicates.append(rel)
+        else:
+            refused.append({"file": rel, "message": result.get("message", "")})
+    return {"found": len(found), "added": added, "duplicates": duplicates, "refused": refused}

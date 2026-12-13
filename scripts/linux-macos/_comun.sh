@@ -5,6 +5,9 @@ set -euo pipefail
 
 # Toate comenzile rulează din folderul principal al aplicației.
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+# Arhivele de pe acest calculator (montat în container). Creat aici, nu de Docker, ca să
+# aparțină utilizatorului, nu lui root.
+mkdir -p arhive
 
 MODEL_IMPLICIT="${MODEL:-gemma3:4b}"
 

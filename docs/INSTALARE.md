@@ -18,10 +18,11 @@ biroului notarial. Pentru folosirea de zi cu zi a aplicației, vedeți
 8. [Copii de siguranță și restaurare](#8-copii-de-siguranță-și-restaurare)
 9. [Actualizarea la o versiune nouă](#9-actualizarea-la-o-versiune-nouă)
 10. [Importul unei arhive existente](#10-importul-unei-arhive-existente)
-11. [Configurare avansată](#11-configurare-avansată)
-12. [Dezinstalare](#12-dezinstalare)
-13. [Probleme frecvente](#13-probleme-frecvente)
-14. [Comenzi utile](#14-comenzi-utile)
+11. [Arhiva pe NAS](#11-arhiva-pe-nas)
+12. [Configurare avansată](#12-configurare-avansată)
+13. [Dezinstalare](#13-dezinstalare)
+14. [Probleme frecvente](#14-probleme-frecvente)
+15. [Comenzi utile](#15-comenzi-utile)
 
 ---
 
@@ -41,9 +42,13 @@ Pe calculator rulează două componente:
 | `app` | Aplicația propriu-zisă: interfața, arhiva, căutarea |
 | `ollama` | Modelul local de limbaj (`gemma3:4b`), care citește spețele și verifică rezultatele |
 
-Datele (baza de date și fișierele) sunt păstrate într-un **volum Docker** numit
-`arhiva-notariala_date`, separat de folderul aplicației. Astfel, actualizările și
-reinstalările nu ating spețele.
+Spețele sunt păstrate ca fișiere obișnuite în **folderul arhivei**: implicit
+`arhive/Arhiva Notarială`, în folderul aplicației, sau pe NAS-ul biroului
+([secțiunea 11](#11-arhiva-pe-nas)). Tot acolo, într-un subfolder ascuns `.arhiva`, sunt
+titlurile, datele și indexul de căutare, așa că folderul poate fi copiat pe alt calculator și
+folosit imediat. Setările aplicației și copia locală a indexului sunt într-un **volum Docker**
+numit `arhiva-notariala_date`. Actualizările și reinstalările nu ating nici folderul, nici
+volumul.
 
 ### Cerințe
 
@@ -173,7 +178,8 @@ bash scripts/linux-macos/instaleaza.sh
 ### Ce face scriptul de instalare
 
 1. Verifică dacă Docker este instalat și pornit.
-2. Creează fișierul de configurare `.env` (din `.env.example`), dacă nu există.
+2. Creează fișierul de configurare `.env` (din `.env.example`), dacă nu există, și folderul
+   `arhive`.
 3. Construiește aplicația și pornește cele două componente (aici se descarcă cea mai mare parte
    a datelor; durează cel mai mult).
 4. Descarcă modelul local de limbaj **gemma3:4b** (3,3 GB, o singură dată).
@@ -198,7 +204,7 @@ rămas și nu șterge date.
    Așteptați starea **Gata** și verificați titlul și data completate automat.
 4. În **Căutare**, descrieți situația din speță în câteva cuvinte și apăsați **Caută**. Speța
    trebuie să apară în *Rezultate potrivite* și să se deschidă în dreapta.
-5. În **Setări**, jos, este afișată versiunea instalată (de exemplu *versiunea 1.0.0*).
+5. În **Setări**, jos, este afișată versiunea instalată (de exemplu *versiunea 1.1.0*).
 
 Instalarea este completă. Arătați personalului [Ghidul de utilizare](GHID-UTILIZARE.md).
 
@@ -283,8 +289,9 @@ vechi) sau `gemma3:12b` (mai precis; necesită 16 GB RAM și, practic, o placă 
 |---|---|
 | `scripts\windows\backup.bat` | `bash scripts/linux-macos/backup.sh` |
 
-Scriptul oprește aplicația câteva secunde, copiază **întreaga arhivă** (baza de date, toate
-spețele, setările) într-un singur fișier și repornește aplicația. Copia apare în folderul
+Scriptul oprește aplicația câteva secunde, copiază într-un singur fișier **folderul `arhive`**
+(toate arhivele de pe acest calculator, cu spețele și indexul lor) și **volumul de date**
+(setările, istoricul căutărilor), apoi repornește aplicația. Copia apare în folderul
 `backups` al aplicației, cu data și ora în nume, de exemplu
 `backups/arhiva-2026-12-12_18-30.tar.gz`.
 
@@ -296,6 +303,8 @@ Recomandări:
 - Copiile conțin toate spețele arhivei și, dacă a fost configurat un model online, cheia API.
   Tratați-le cu același grad de confidențialitate ca originalele.
 - Verificați din când în când că o copie se poate restaura (de exemplu pe alt calculator).
+- O arhivă de pe **NAS** nu este inclusă: salvați-o cu instrumentele NAS-ului (de exemplu o
+  copie programată pe un disc extern sau în altă locație), ca pe celelalte date ale biroului.
 
 ### Restaurare
 
@@ -309,12 +318,17 @@ Recomandări:
 3. Confirmați scriind `DA`.
 
 Înainte de restaurare, arhiva curentă este salvată automat în `backups`, deci operația se
-poate anula restaurând acea copie.
+poate anula restaurând acea copie. Se pot restaura și copiile făcute cu versiunea 1.0.
 
 ### Mutarea pe alt calculator
 
 Instalați aplicația pe calculatorul nou (pașii 2–4), copiați acolo fișierul de backup în
 `backups` și rulați `restaurare`.
+
+Pentru a muta doar spețele, este suficient să copiați folderul arhivei (de exemplu
+`arhive/Arhiva Notarială`, cu tot conținutul lui) în folderul `arhive` al calculatorului nou și
+să-l deschideți din **Setări › Arhiva › Schimbă folderul…**. Nimic nu se procesează din nou.
+Setările (modelul de limbaj, cheia API) se refac atunci manual.
 
 ---
 
@@ -329,7 +343,14 @@ Instalați aplicația pe calculatorul nou (pașii 2–4), copiați acolo fișier
    | `scripts\windows\actualizeaza.bat` | `bash scripts/linux-macos/actualizeaza.sh` |
 
 Scriptul face întâi o **copie de siguranță**, apoi reconstruiește aplicația și o repornește.
-Spețele și setările se păstrează. Versiunea nouă este afișată jos, în **Setări**.
+Spețele și setările se păstrează. Nu dezarhivați noua versiune într-un folder nou: spețele sunt
+în subfolderul `arhive` al folderului aplicației.
+
+> **De la 1.0 la 1.1.** La prima pornire, spețele existente sunt copiate automat în folderul
+> arhivei `arhive/Arhiva Notarială`, sub numele lor originale, cu titlurile, datele și indexul
+> lor (nimic nu se procesează din nou). Vechea copie rămâne în volumul de date, ca măsură de
+> siguranță, deci arhiva ocupă temporar dublu pe disc. După ce ați verificat că spețele se
+> deschid, o puteți șterge: `docker compose exec app rm -rf /app/data/files`. Versiunea nouă este afișată jos, în **Setări**.
 Ce s-a schimbat în fiecare versiune: [CHANGELOG.md](../CHANGELOG.md).
 
 > Dacă ați modificat `docker-compose.yml` (de exemplu pentru placa video NVIDIA), refaceți
@@ -339,29 +360,96 @@ Ce s-a schimbat în fiecare versiune: [CHANGELOG.md](../CHANGELOG.md).
 
 ## 10. Importul unei arhive existente
 
-**Din interfață (recomandat pentru câteva sute de fișiere).** În fila **Adăugare fișiere**,
-apăsați *Alegeți fișiere*, deschideți folderul, selectați tot (Ctrl+A, pe Mac Cmd+A) și
-confirmați. Nu există limită de număr sau de mărime. Procesarea continuă în fundal; progresul
-fiecărui fișier este afișat.
+**Din interfață (câteva sute de fișiere).** În fila **Adăugare fișiere**, apăsați *Alegeți
+fișiere*, deschideți folderul, selectați tot (Ctrl+A, pe Mac Cmd+A) și confirmați. Nu există
+limită de număr sau de mărime. Fișierele sunt copiate în folderul arhivei; procesarea continuă
+în fundal, iar progresul fiecărui fișier este afișat.
 
-**Din linia de comandă (pentru foldere mari, cu subfoldere).** Din folderul aplicației,
-într-un terminal (pe Windows: *Command Prompt* deschis în folderul aplicației):
+**Direct în folderul arhivei (foldere mari, cu subfoldere).**
 
-```bash
-docker compose cp "CALEA/CATRE/ARHIVA" app:/app/data/import
-docker compose exec app python -m app.import_folder /app/data/import
-docker compose exec -u 0 app rm -rf /app/data/import
-```
+1. Copiați fișierele, cu subfolderele lor, în folderul arhivei: implicit
+   `arhive/Arhiva Notarială`, în folderul aplicației (sau folderul arhivei de pe NAS).
+2. În aplicație, **Setări › Arhiva › Importă fișierele din folder**.
 
-Comanda parcurge toate subfolderele, adaugă fiecare fișier PDF, DOCX, JPG și PNG, sare peste
-duplicate și afișează la final câte fișiere au fost adăugate, câte erau deja în arhivă și
-care nu au putut fi citite (cu motivul). Ultima comandă șterge copia temporară; fișierele
-rămân în arhivă. Cu modelul local, procesarea durează aproximativ 30 de secunde pe fișier;
-pentru mii de fișiere, lăsați calculatorul pornit peste noapte.
+Aplicația adaugă fiecare fișier PDF, DOCX, JPG și PNG acolo unde se află (subfolderele se
+păstrează), sare peste duplicate și afișează câte fișiere au fost adăugate și câte nu au putut
+fi citite. Cu modelul local, procesarea durează aproximativ 30 de secunde pe fișier; pentru mii
+de fișiere, lăsați calculatorul pornit peste noapte.
 
 ---
 
-## 11. Configurare avansată
+## 11. Arhiva pe NAS
+
+Un **NAS** (un server de fișiere din rețeaua biroului, de exemplu Synology sau QNAP) permite
+mai multor calculatoare să lucreze cu aceeași arhivă. Aplicația se instalează pe fiecare
+calculator, iar fiecare deschide același folder de pe NAS:
+
+- un fișier este procesat o singură dată, pe calculatorul care l-a adăugat; celelalte
+  calculatoare primesc titlul, data și indexul gata făcute, în cel mult un minut;
+- pe NAS sunt doar fișiere, fără o bază de date comună. Fiecare calculator ține o copie locală
+  a indexului și o actualizează din folder. O rețea căzută sau un calculator oprit în timpul
+  lucrului nu poate strica arhiva;
+- setările (modelul de limbaj, cheia API) și istoricul căutărilor rămân pe fiecare calculator.
+
+Docker conectează singur folderul de pe NAS, la fel pe Windows, macOS și Linux; nu este nevoie
+de o unitate de rețea mapată.
+
+### Pe NAS
+
+1. Creați un folder partajat, de exemplu `spete`, accesibil prin **SMB** (numit și „Windows
+   file sharing”).
+2. Creați un utilizator, de exemplu `arhiva`, cu drept de citire și scriere pe acest folder.
+   Dați acces doar persoanelor care au dreptul să vadă spețele: oricine poate deschide folderul
+   le poate citi.
+3. Notați adresa IP a NAS-ului, de exemplu `192.168.1.10`. Este bine ca adresa să fie fixă
+   (rezervată în router).
+
+### Pe fiecare calculator
+
+1. Deschideți fișierul `.env` din folderul aplicației (cu Notepad sau TextEdit). În blocul
+   *NAS*, ștergeți `#` de la începutul rândurilor și completați-le:
+
+   ```ini
+   COMPOSE_FILE=docker-compose.yml:docker-compose.nas.yml
+   COMPOSE_PATH_SEPARATOR=:
+   NAS_NUME=NAS birou
+   NAS_ADRESA=192.168.1.10
+   NAS_DOSAR=spete
+   NAS_UTILIZATOR=arhiva
+   NAS_PAROLA=parola utilizatorului
+   ```
+
+   `NAS_NUME` este numele sub care apare NAS-ul în aplicație. Parola nu poate conține virgule.
+2. Rulați `porneste` (sau `docker compose up -d`).
+3. În aplicație, **Setări › Arhiva › Schimbă folderul…**, alegeți NAS-ul, creați sau alegeți
+   folderul arhivei și apăsați **Deschide acest folder**. Pe celelalte calculatoare, alegeți
+   **același** folder.
+
+**Spețe existente.** Dacă aveți deja spețe pe un calculator, copiați întâi folderul
+`arhive/Arhiva Notarială` (cu tot conținutul lui) pe NAS, apoi deschideți copia din aplicație:
+nimic nu se procesează din nou. De atunci, folosiți doar copia de pe NAS.
+
+**Schimbarea adresei sau a parolei NAS-ului.** După modificarea lui `.env`, Docker trebuie să
+refacă legătura:
+
+```bash
+docker compose down
+docker volume rm arhiva-notariala_nas
+docker compose up -d
+```
+
+**Bine de știut.**
+
+- NAS-ul trebuie să fie pornit când pornește aplicația. Dacă nu era, porniți aplicația cu
+  `porneste` după ce NAS-ul este disponibil.
+- Dacă NAS-ul devine inaccesibil în timpul lucrului, aplicația afișează un mesaj în **Setări**
+  și în bara de sus și reîncearcă singură în fiecare minut.
+- Nu deschideți același folder de arhivă pe două calculatoare care nu folosesc același NAS
+  (de exemplu două copii pe stick-uri diferite, modificate separat): copiile nu se unesc.
+
+---
+
+## 12. Configurare avansată
 
 Setările de bază se fac din aplicație (**Setări**). Fișierul `.env` din folderul aplicației
 conține câteva opțiuni suplimentare, explicate în [`.env.example`](../.env.example). După o
@@ -377,12 +465,14 @@ instalare. Pentru a o izola complet, componentele pot fi puse într-o rețea Doc
 (`internal: true`); modelul online și descărcarea de modele noi nu mai funcționează atunci.
 Vedeți [documentația tehnică](TEHNIC.md).
 
-**Acces din alte calculatoare.** Nu este suportat: aplicația nu are autentificare, iar
-deschiderea ei în rețea ar expune arhiva oricui din rețea.
+**Acces din alte calculatoare.** Deschiderea aplicației prin rețea nu este suportată:
+aplicația nu are autentificare și ar expune arhiva oricui din rețea. Pentru mai multe
+calculatoare, instalați aplicația pe fiecare și folosiți o arhivă pe NAS
+([secțiunea 11](#11-arhiva-pe-nas)).
 
 ---
 
-## 12. Dezinstalare
+## 13. Dezinstalare
 
 **Oprire, cu păstrarea datelor** (aplicația se poate reinstala oricând cu `instaleaza`):
 
@@ -390,21 +480,23 @@ deschiderea ei în rețea ar expune arhiva oricui din rețea.
 docker compose down
 ```
 
-**Ștergere completă, inclusiv a tuturor spețelor.** Faceți mai întâi o copie de
-siguranță! Operația este ireversibilă:
+**Ștergere completă.** Faceți mai întâi o copie de siguranță! Operația este ireversibilă:
 
 ```bash
 docker compose down --volumes --rmi all
 ```
 
-Apoi ștergeți folderul aplicației și scurtătura de pe Desktop. Docker Desktop se dezinstalează
+Comanda șterge setările și indexul local, dar nu și spețele, care sunt în folderul `arhive`.
+Ștergând apoi folderul aplicației (și scurtătura de pe Desktop), ștergeți și spețele de pe
+acest calculator; mutați întâi folderul `arhive` în altă parte dacă vreți să le păstrați. O
+arhivă de pe NAS nu este atinsă. Docker Desktop se dezinstalează
 ca orice alt program.
 
 Comenzile se rulează într-un terminal deschis în folderul aplicației.
 
 ---
 
-## 13. Probleme frecvente
+## 14. Probleme frecvente
 
 **„Docker nu rulează” / „Docker Desktop nu ruleaza”**
 Porniți Docker Desktop și așteptați *Engine running*, apoi rulați din nou scriptul.
@@ -446,6 +538,19 @@ normal pentru modelul local.
 Motivul este afișat sub fișier (de exemplu PDF protejat cu parolă sau fișier deteriorat).
 După rezolvare, apăsați **Reîncearcă** sau adăugați din nou fișierul.
 
+**Aplicația nu pornește după configurarea NAS-ului**
+Mesajul lui `porneste` (sau al lui `docker compose up -d`) arată cauza: *Permission denied*
+înseamnă utilizator sau parolă greșite; *Host is down* sau *No route to host*, o adresă greșită
+sau un NAS oprit. Corectați `.env`, apoi refaceți legătura (comenzile din
+[secțiunea 11](#11-arhiva-pe-nas)).
+
+**„Folderul arhivei nu poate fi accesat” (sau „nu poate fi citit”)**
+NAS-ul este oprit sau rețeaua nu funcționează. Aplicația reîncearcă singură în fiecare minut.
+Dacă problema persistă după ce NAS-ul este din nou disponibil, rulați `porneste`.
+
+**Linux: aplicația nu poate scrie în folderul `arhive`**
+Rulați din nou `instaleaza`: dă aplicației dreptul de a scrie în folder.
+
 **Discul este plin**
 Docker păstrează versiuni vechi ale aplicației după actualizări. Eliberați spațiu cu
 `docker image prune` (nu atinge spețele).
@@ -463,7 +568,7 @@ interni), deci poate fi trimis pentru asistență.
 
 ---
 
-## 14. Comenzi utile
+## 15. Comenzi utile
 
 Toate se rulează dintr-un terminal deschis în folderul aplicației.
 

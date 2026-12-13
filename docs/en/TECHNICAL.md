@@ -14,6 +14,7 @@ interface, each file is a “document” (`documents`).
 1. [Architecture](#1-architecture)
 2. [Project layout](#2-project-layout)
 3. [How it works](#3-how-it-works)
+   - [The archive folder](#the-archive-folder)
 4. [Language models](#4-language-models)
 5. [Security: no login, local only](#5-security-no-login-local-only)
 6. [Configuration](#6-configuration)
@@ -28,7 +29,9 @@ interface, each file is a “document” (`documents`).
 
 ## 1. Architecture
 
-One Python process (FastAPI + uvicorn), one SQLite file and one folder of files:
+One Python process (FastAPI + uvicorn), an **archive folder** (the spețe files and, next to
+them, their titles, dates and index) and one SQLite file with this computer's copy of the index
+and its settings:
 
 | Component | Technology |
 |---|---|
@@ -43,8 +46,11 @@ One Python process (FastAPI + uvicorn), one SQLite file and one folder of files:
 | Background processing | One worker thread; jobs are stored in the database and survive restarts |
 
 With Docker Compose, two containers run: `app` (built from the `Dockerfile`) and `ollama` (the
-official `ollama/ollama` image, with no published port). Data lives in the volumes
-`arhiva-notariala_date` (mounted at `/app/data`) and `arhiva-notariala_modele` (Ollama models).
+official `ollama/ollama` image, with no published port). The `./arhive` folder next to the app
+is mounted at `/arhive/local` (the *Acest calculator*, “this computer”, location); settings and
+the local index live in the `arhiva-notariala_date` volume (mounted at `/app/data`), and the
+Ollama models in `arhiva-notariala_modele`. With `docker-compose.nas.yml`, Docker mounts an SMB
+share (the `arhiva-notariala_nas` volume, `cifs` driver) at `/arhive/nas`.
 The Compose project name is fixed (`name: arhiva-notariala`), so the volumes stay the same
 whatever the folder is called.
 
@@ -59,8 +65,9 @@ app/
   guard.py           local-only access (Host, Origin, Sec-Fetch-Site)
   config.py          settings from .env
   db.py              SQLite schema and migrations
-  documents.py       add, list, edit, delete (shared by the UI and the folder import)
-  storage.py         files on disk: data/files/{id}/original.*, view.pdf
+  archive.py         the archive folder: format, writing records, sync, folder choice
+  documents.py       add, list, edit, delete, import (shared by the UI and the command line)
+  storage.py         original files (in the archive folder, under their names) and viewer copies
   embeddings.py      the e5 model and the in-memory vector index
   import_folder.py   command-line folder import
   ingest/            document processing: conversion, extraction, OCR, details, chunks
@@ -80,10 +87,11 @@ docs/                guides and screenshots (Romanian; English in docs/en/)
 
 Each file is:
 
-1. copied to disk in 1 MB chunks (no size limit; the file is never held whole in memory), with
-   a SHA-256 hash for duplicate detection;
-2. converted to `view.pdf` for viewing (LibreOffice for DOCX; images are placed on a PDF page
-   with Pillow);
+1. copied into the archive folder under its own name (cleaned of characters that Windows or a
+   NAS refuse; an existing name gets “ (2)”), in 1 MB chunks (no size limit), with a SHA-256
+   hash for duplicate detection;
+2. converted to a PDF for viewing (LibreOffice for DOCX; images are placed on a PDF page with
+   Pillow) in a local temporary folder, then copied into `.arhiva/`;
 3. read page by page with PDFium (pypdfium2); if any page has fewer than 25 characters,
    `ocrmypdf --skip-text -l ron+eng` runs and the text is extracted again;
 4. sent to the language model (the first 2 pages and the end of the last page, where the date
@@ -95,11 +103,59 @@ Each file is:
    skipped); otherwise the upload date;
 6. split into chunks of about 1,500 characters with a 200-character overlap that never cross a
    page boundary;
-7. indexed: local e5 vectors and FTS5.
+7. indexed: local e5 vectors and FTS5;
+8. published to the archive folder (see below).
 
 If the language model does not answer, the document does **not** fail: the text is still
 indexed, the title comes from the file name, the date from the regular expressions, the type is
 “other”, and a note asks staff to check the details.
+
+### The archive folder
+
+Format 1:
+
+```
+<folder>/                      the spețe files, under their own names (subfolders allowed)
+<folder>/Șterse/               files deleted in the app, with their subfolder
+<folder>/.arhiva/arhiva.json   {format, id, created_at, app_version, embedding_model}
+<folder>/.arhiva/spete/<uuid>.json       the record: details, status, chunks (text and page)
+<folder>/.arhiva/vectori/<uuid>.npy      the chunk vectors (float32, one row per chunk)
+<folder>/.arhiva/vizualizare/<uuid>.pdf  the viewer copy
+```
+
+**Why no shared database.** SQLite is not safe on a network folder (SMB locking cannot be
+trusted), and a corrupt database would take the whole archive with it. So the folder holds only
+independent files, one set per speță, and every computer has its own SQLite database
+(`DATA_DIR/app.db`), a working copy rebuilt from the folder.
+
+- **Writing.** Each file is written to a temporary file (`.name.xxxx.part`) and then replaced
+  atomically (`os.replace`). The vectors and the viewer copy are written before the record, so a
+  visible record always has its data. New file names are reserved with `O_CREAT | O_EXCL`, so two
+  computers cannot pick the same name.
+- **Sync.** Every 60 seconds (and on demand: `POST /api/archive/sync`, the *Toate spețele* tab)
+  the app lists `.arhiva/spete/` and compares each record's signature (size and `mtime_ns`) with
+  the one stored locally (`documents.record_sig`). New or changed records are read, validated
+  and loaded (vectors from the `.npy`, nothing recomputed); documents whose record has gone are
+  deleted locally. Documents this computer is working on are skipped.
+- **Processing.** Only the computer that added a file processes it. The status (`queued` →
+  `processing` → `ready`/`failed`) is published to the record at every step. A record left
+  `queued`/`processing` for more than 30 minutes, with no job for it on this computer, can be
+  taken over with `POST /api/documents/{id}/retry` (the `can_retry` field).
+- **Another embedding model.** If the vectors were computed with a different `EMBEDDING_MODEL`,
+  only they are recomputed, from the chunk text; the text is not extracted again.
+- **Conflicts.** Last write wins. Two simultaneous edits of the same speță keep the last save.
+- **Security.** A folder received from someone else is not trusted: ids must be UUIDs,
+  `file_path` must stay inside the folder (after resolving the path), and fields, chunk counts
+  and vector shapes are bounded and checked. Folder choice is limited to the locations in
+  `ARCHIVE_ROOTS`.
+- **Compatibility.** A folder whose `format` is newer than the app knows is refused.
+- **Migration from 1.0.** At the first start, if the database has documents without a
+  `file_path`, the files in `DATA_DIR/files/{id}/` are copied into the default archive folder
+  under their original names, with the vectors from the database. The old folder is left in
+  place.
+
+Language model settings, the API key and search history (`search_log`) stay in the local
+database only.
 
 ### Searching
 
@@ -148,7 +204,10 @@ The app has no password; it is designed for a single computer:
 - Headers: `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`,
   `X-Frame-Options: DENY` (`SAMEORIGIN` for the document viewer), a strict Content-Security-Policy
   in the page, `Cache-Control: no-store` for the API.
-- The online service's API key is stored in `app.db` and never sent back to the browser.
+- The online service's API key is stored in `app.db` and never sent back to the browser. It is
+  never written to the archive folder.
+- The content of an archive folder is treated as untrusted data (see
+  [The archive folder](#the-archive-folder)).
 - The log contains document ids only, never file names (which often name clients).
 
 Do **not** expose the app on a network (by changing `HOST` or the port mapping): without a
@@ -162,7 +221,8 @@ Settings are read from environment variables or `.env` (see `.env.example`):
 |---|---|---|
 | `HOST` / `PORT` | `127.0.0.1` / `8000` | Where the server listens without Docker. With Docker, the image sets `HOST`; `PORT` in `.env` changes the published port |
 | `ALLOWED_HOSTS` | `127.0.0.1,localhost,::1` | Names accepted in the `Host` header |
-| `DATA_DIR` | `./data` | Database and files (in Docker: `/app/data`, the `date` volume) |
+| `DATA_DIR` | `./data` | The local database: settings, search history, the copy of the index (in Docker: `/app/data`, the `date` volume) |
+| `ARCHIVE_ROOTS` | `Acest calculator=DATA_DIR/arhive` | Locations where archive folders can be chosen or created: `Label=path`, separated by `;`. The first holds the default archive. In Docker: `Acest calculator=/arhive/local` and, with a NAS, `NAS=/arhive/nas` |
 | `LLM_PROVIDER` | `local` | `local`, `online` or `off`; starting value only |
 | `OLLAMA_URL` | `http://localhost:11434` | The Ollama server (in Docker Compose: `http://ollama:11434`, fixed) |
 | `LOCAL_MODEL` | `gemma3:4b` | Any model installed in Ollama |
@@ -198,8 +258,10 @@ The first start downloads the embedding model (about 1.1 GB) into the Hugging Fa
 Without LibreOffice, Word files can only be viewed as plain text; without Tesseract, scanned
 pages and images fail with a clear message.
 
-Folder import: `.venv/bin/python -m app.import_folder /path/to/archive` (`--no-wait` only queues
-the files).
+Importing a folder from outside the archive: `.venv/bin/python -m app.import_folder /path/to/folder`
+(`--no-wait` only queues the files). The files are copied into the archive folder. Files already
+inside the archive folder are added with `POST /api/archive/import` (the *Importă fișierele din
+folder* button).
 
 ## 8. Complete isolation from the internet
 
@@ -242,14 +304,20 @@ All routes answer local requests only (section 5).
 
 | Route | Purpose |
 |---|---|
-| `GET /api/health` | Status: version, number of documents and chunks, model provider |
+| `GET /api/health` | Status: version, number of documents and chunks, model provider, whether an archive is open |
 | `GET /api/session` | Version and document types (no longer used by the interface) |
 | `POST /api/documents` | Upload (multipart `files[]`; optional `on_duplicate` = `refuse` / `keep` / `replace` and `replace_id`) |
 | `GET /api/documents` | Paginated list (`status`, `doc_type`, `page`, `page_size`, `sort`, `order`) |
 | `GET /api/documents/{id}` | One document |
 | `PATCH /api/documents/{id}` | Edit `title`, `document_date` (and `doc_type`, unused by the interface) |
-| `DELETE /api/documents/{id}` | Delete |
-| `POST /api/documents/{id}/retry` | Reprocess a failed document |
+| `DELETE /api/documents/{id}` | Delete: the file moves to `Șterse/`, the record and derived data are removed |
+| `POST /api/documents/{id}/retry` | Reprocess a failed document, or one another computer left unfinished (`can_retry`) |
+| `GET /api/archive` | The open archive: location, number of documents, current error, locations |
+| `GET /api/archive/browse` | A folder's content (`root`, `path`): subfolders, and whether they are archives |
+| `POST /api/archive/folders` | Create a folder (`root`, `path`, `name`) |
+| `POST /api/archive/open` | Open a folder as the archive (`root`, `path`); 409 when switching to another archive while this computer is still processing files |
+| `POST /api/archive/sync` | Sync now; answers with `added`, `updated`, `removed` |
+| `POST /api/archive/import` | Add the archive folder's files that are not in the archive yet |
 | `POST /api/search` | Search: `query`, optional `model: {provider, model}` |
 | `GET /api/search/models` | The models available for search |
 | `GET`/`PUT /api/settings` | Language model settings |
@@ -288,5 +356,12 @@ Customers update by unzipping the new version over the old one and running `actu
 - Vector search is exhaustive, in NumPy: fine up to about 50,000 chunks (roughly 5,000
   files). Beyond that, move to sqlite-vec or pgvector.
 - Numeric dates such as 03/04/2024 are read day-first (3 April).
+- **Archive folder.** Files renamed or moved outside the app are not tracked (the speță stays,
+  but its original no longer opens), and files put into the folder outside the app are added
+  only with *Importă fișierele din folder*. Changes from other computers arrive within a minute.
+  Two copies of the same folder changed separately are not merged.
+- **NAS.** Tested with two Docker instances on the same (locally mounted) folder, not yet on a
+  real NAS over SMB. If the NAS cannot be reached at start-up, the container does not start
+  (Docker cannot mount the volume).
 - Tested on Linux x86-64. The Docker image should also build on Windows (WSL 2) and on Apple
   Silicon Macs, but this has not been verified yet.

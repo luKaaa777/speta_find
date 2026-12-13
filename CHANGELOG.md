@@ -5,6 +5,29 @@
 Formatul urmează [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/), iar numerotarea
 versiunilor urmează [Semantic Versioning](https://semver.org/lang/ro/).
 
+## 1.1.0 - 2026-12-13
+
+### Adăugat
+- **Folderul arhivei.** Spețele sunt păstrate într-un folder ales de utilizator, ca fișiere
+  obișnuite, sub numele lor. Titlurile, datele și indexul de căutare sunt păstrate alături, în
+  subfolderul ascuns `.arhiva`, deci un folder copiat pe alt calculator se deschide imediat,
+  fără o nouă procesare.
+- Alegerea și crearea folderului din **Setări › Arhiva**, numele arhivei deschise în bara de sus.
+- **Arhiva pe NAS**: mai multe calculatoare folosesc același folder; fiecare vede spețele
+  adăugate de celelalte în cel mult un minut, iar un fișier este procesat o singură dată.
+  Configurare din `.env` (`docker-compose.nas.yml`).
+- **Importă fișierele din folder**: adaugă fișierele puse direct în folderul arhivei.
+- Un fișier lăsat neterminat de un calculator oprit poate fi reprocesat de pe alt calculator.
+
+### Modificat
+- Ștergerea mută fișierul în subfolderul **Șterse** al arhivei, de unde poate fi recuperat.
+- Spețele existente sunt mutate automat în folderul arhivei la prima pornire, fără o nouă
+  procesare.
+- Copiile de siguranță includ folderul `arhive`; copiile făcute cu 1.0 se pot restaura în
+  continuare.
+- Extragerea textului folosește PDFium (pypdfium2) în locul PyMuPDF, ca toate componentele să
+  aibă licențe permisive.
+
 ## 1.0.0 - 2026-12-12
 
 Prima versiune.
@@ -45,6 +68,30 @@ Prima versiune.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
+
+### 1.1.0 - 2026-12-13
+
+#### Added
+- **Archive folder.** Spețe are kept in a folder the user chooses, as ordinary files under their
+  own names. Titles, dates and the search index are kept next to them, in the hidden `.arhiva`
+  subfolder, so a folder copied to another computer opens at once, with nothing processed again.
+- Choosing and creating the folder in **Setări › Arhiva**; the open archive's name in the top bar.
+- **Archive on a NAS**: several computers use the same folder; each sees the spețe the others
+  add within a minute, and every file is processed only once. Set up in `.env`
+  (`docker-compose.nas.yml`).
+- **Importă fișierele din folder** (import the folder's files): adds files put straight into
+  the archive folder.
+- A file left unfinished by a computer that was switched off can be processed again from
+  another computer.
+
+#### Changed
+- Deleting moves the file to the archive's **Șterse** (deleted) subfolder, where it can be
+  recovered.
+- Existing spețe are moved into the archive folder at the first start, with nothing processed
+  again.
+- Backups include the `arhive` folder; backups made with 1.0 can still be restored.
+- Text extraction uses PDFium (pypdfium2) instead of PyMuPDF, so every component has a
+  permissive licence.
 
 ### 1.0.0 - 2026-12-12
 

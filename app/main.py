@@ -17,7 +17,8 @@ from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import __version__, documents, storage
+from . import __version__, archive, documents, storage
+from .archive import ArchiveError
 from .config import get_settings
 from .db import get_conn, init_db, reset_running_jobs
 from .documents import DocumentError
@@ -54,13 +55,17 @@ async def lifespan(app: FastAPI):
     reset = reset_running_jobs()
     if reset:
         log.info("Re-queued %d interrupted job(s)", reset)
+    archive.startup()
     threading.Thread(target=_preload_models, name="model-preload", daemon=True).start()
     worker = Worker()
     worker.start()
     app.state.worker = worker
+    syncer = archive.SyncLoop()
+    syncer.start()
     llm = load_llm_config()
     log.info("Language model: %s", {"local": f"local ({llm.local_model})", "online": f"online ({llm.online_service})"}.get(llm.provider, "off"))
     yield
+    syncer.stop()
     worker.stop()
 
 
@@ -87,6 +92,11 @@ async def http_error(request: Request, exc: StarletteHTTPException):
 
 @app.exception_handler(DocumentError)
 async def document_error(request: Request, exc: DocumentError):
+    return error_response(exc.status, exc.code, exc.message)
+
+
+@app.exception_handler(ArchiveError)
+async def archive_error(request: Request, exc: ArchiveError):
     return error_response(exc.status, exc.code, exc.message)
 
 
@@ -136,6 +146,7 @@ def health():
         "version": __version__,
         "documents": docs,
         "chunks": chunks,
+        "archive_open": archive.is_open(),
         "llm_provider": load_llm_config().provider,
     }
 
@@ -421,6 +432,47 @@ def _doc_or_404(doc_id: str) -> dict[str, Any]:
     return documents.get_document(doc_id)
 
 
+# ---------------------------------------------------------------------------
+# The archive folder
+
+@api.get("/archive")
+def archive_status():
+    archive.reopen()
+    return archive.status()
+
+
+@api.get("/archive/browse")
+def archive_browse(root: int = 0, path: str = ""):
+    return archive.browse(root, path)
+
+
+class FolderBody(BaseModel):
+    root: int
+    path: str = ""
+    name: str = ""
+
+
+@api.post("/archive/folders")
+def archive_new_folder(body: FolderBody):
+    return archive.create_folder(body.root, body.path, body.name)
+
+
+@api.post("/archive/open")
+def archive_open(body: FolderBody):
+    return archive.open_folder(body.root, body.path)
+
+
+@api.post("/archive/sync")
+def archive_sync():
+    archive.reopen()
+    return {**archive.sync(), **archive.status()}
+
+
+@api.post("/archive/import")
+def archive_import():
+    return documents.import_existing()
+
+
 @files.get("/{doc_id}/view")
 def view_file(doc_id: str):
     doc = _doc_or_404(doc_id)
@@ -434,9 +486,9 @@ def view_file(doc_id: str):
 @files.get("/{doc_id}/original")
 def original_file(doc_id: str):
     doc = _doc_or_404(doc_id)
-    path = storage.original_path(doc_id, doc["mime_type"])
+    path = storage.original_path(doc)
     if not path.exists():
-        return error_response(404, "missing", "Fișierul salvat lipsește.")
+        return error_response(404, "missing", "Fișierul lipsește din folderul arhivei; poate a fost mutat sau redenumit.")
     return FileResponse(path, media_type=doc["mime_type"], filename=doc["original_filename"])
 
 

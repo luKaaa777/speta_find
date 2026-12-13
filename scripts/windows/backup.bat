@@ -1,6 +1,7 @@
 @echo off
-rem Face o copie de siguranta a intregii arhive (baza de date si toate fisierele) in
-rem folderul backups. Aplicatia este oprita cateva secunde, ca si copia sa fie completa.
+rem Face o copie de siguranta in folderul backups: arhivele de pe acest calculator (folderul
+rem arhive) si setarile aplicatiei. O arhiva de pe NAS se salveaza pe NAS (vedeti
+rem docs\INSTALARE.md). Aplicatia este oprita cateva secunde, ca si copia sa fie completa.
 title Arhiva Notariala - copie de siguranta
 call "%~dp0_comun.bat" :setari
 call "%~dp0_comun.bat" :verifica_docker || goto esec
@@ -11,7 +12,7 @@ set "FISIER=arhiva-%MARCA%.tar.gz"
 echo Se opreste aplicatia pentru copiere...
 docker compose stop app >nul
 echo Se copiaza arhiva in backups\%FISIER% ...
-docker compose run --rm --no-deps -T -v "%CD%\backups:/backups" --entrypoint tar app -czf "/backups/%FISIER%" -C /app/data .
+docker compose run --rm --no-deps -T -v "%CD%\backups:/backups" --entrypoint tar app -czf "/backups/%FISIER%" -C / app/data arhive/local
 set "REZULTAT=%errorlevel%"
 docker compose start app >nul
 

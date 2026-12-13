@@ -37,7 +37,7 @@ call "%~dp0_comun.bat" :setari
 echo Se opreste aplicatia...
 docker compose stop app >nul
 echo Se restaureaza %NUME% ...
-docker compose run --rm --no-deps -T --user 0 -v "%CD%\backups:/restaurare:ro" --entrypoint sh app -c "set -e; tar -tzf \"/restaurare/$1\" >/dev/null; find /app/data -mindepth 1 -delete; tar -xzf \"/restaurare/$1\" -C /app/data; chown -R 1000:1000 /app/data" sh "%NUME%"
+docker compose run --rm --no-deps -T --user 0 -v "%CD%\backups:/restaurare:ro" --entrypoint sh app -c "set -e; tar -tzf \"/restaurare/$1\" >/tmp/continut; find /app/data /arhive/local -mindepth 1 -delete; if grep -q '^app/data/' /tmp/continut; then tar -xzf \"/restaurare/$1\" -C /; else tar -xzf \"/restaurare/$1\" -C /app/data; fi; chown -R 1000:1000 /app/data /arhive/local" sh "%NUME%"
 set "REZULTAT=%errorlevel%"
 docker compose start app >nul
 if not "%REZULTAT%"=="0" goto esec

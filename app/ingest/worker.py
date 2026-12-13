@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import json
 import logging
+import tempfile
 import threading
+from pathlib import Path
 
-from .. import storage
+from .. import archive, storage
 from ..config import get_settings
 from ..db import get_conn, now_iso, transaction
 from ..embeddings import get_embedder, get_index, to_blob
@@ -31,67 +33,79 @@ class DocumentGone(Exception):
 
 
 def ingest_document(doc_id: str) -> None:
-    """Steps 2-8 of the ingestion pipeline (step 1, saving, happens at upload)."""
+    """Steps 2-8 of the ingestion pipeline (step 1, saving, happens at upload).
+
+    The work happens in a temporary folder on this computer. Only the results go to the
+    archive folder, which may be on a NAS: the viewer copy and the vectors first, the
+    record last, so other computers never see a record whose files are not there yet."""
     settings = get_settings()
+    current = archive.current()
     with get_conn() as conn:
         row = conn.execute("SELECT * FROM documents WHERE id = ?", (doc_id,)).fetchone()
     if row is None:
         raise DocumentGone(doc_id)
     doc = dict(row)
-    original = storage.original_path(doc_id, doc["mime_type"])
+    original = storage.original_path(doc)
     if not original.exists():
-        raise IngestError("Fișierul salvat lipsește; ștergeți această intrare și adăugați fișierul din nou.")
-    view = storage.view_path(doc_id)
+        raise IngestError("Fișierul acestei spețe lipsește din folderul arhivei; poate a fost mutat sau redenumit.")
 
-    # 2. Viewable PDF
-    make_view_pdf(original, doc["mime_type"], view)
+    with tempfile.TemporaryDirectory(prefix="nf-ingest-") as tmp:
+        view = Path(tmp) / "view.pdf"
 
-    # 3. Text per page, OCR for scanned pages
-    pages = extract_pages(view)
-    if scanned_pages(pages):
-        run_ocr(view, settings.ocr_langs)
+        # 2. Viewable PDF
+        make_view_pdf(original, doc["mime_type"], view)
+
+        # 3. Text per page, OCR for scanned pages
         pages = extract_pages(view)
-    if doc["mime_type"].endswith("wordprocessingml.document") and not "".join(pages).strip():
-        pages = [docx_text(original)]  # python-docx fallback
-    if not "".join(pages).strip():
-        raise IngestError("Nu s-a găsit text lizibil în acest fișier, nici după recunoașterea textului.")
+        if scanned_pages(pages):
+            run_ocr(view, settings.ocr_langs)
+            pages = extract_pages(view)
+        if doc["mime_type"].endswith("wordprocessingml.document") and not "".join(pages).strip():
+            pages = [docx_text(original)]  # python-docx fallback
+        if not "".join(pages).strip():
+            raise IngestError("Nu s-a găsit text lizibil în acest fișier, nici după recunoașterea textului.")
 
-    # 4-5. Metadata with date fallback
-    meta = extract_metadata(pages, doc["original_filename"], doc["uploaded_at"])
-    if doc["date_source"] == "manual":  # keep a date staff already corrected
-        meta.document_date, meta.date_source = doc["document_date"], "manual"
+        # 4-5. Metadata with date fallback
+        meta = extract_metadata(pages, doc["original_filename"], doc["uploaded_at"])
+        if doc["date_source"] == "manual":  # keep a date staff already corrected
+            meta.document_date, meta.date_source = doc["document_date"], "manual"
 
-    # 6-7. Chunk and embed
-    chunks = chunk_pages(pages)
-    vectors = get_embedder().embed_passages([c.text for c in chunks])
+        # 6-7. Chunk and embed
+        chunks = chunk_pages(pages)
+        vectors = get_embedder().embed_passages([c.text for c in chunks])
 
-    # 8. Index and finish, atomically
-    with get_conn() as conn, transaction(conn):
-        if conn.execute("SELECT 1 FROM documents WHERE id = ?", (doc_id,)).fetchone() is None:
-            raise DocumentGone(doc_id)
-        conn.execute("DELETE FROM chunks WHERE document_id = ?", (doc_id,))
-        conn.executemany(
-            "INSERT INTO chunks (document_id, page, chunk_index, text, embedding) VALUES (?, ?, ?, ?, ?)",
-            [(doc_id, c.page, c.index, c.text, to_blob(v)) for c, v in zip(chunks, vectors)],
-        )
-        conn.execute(
-            "UPDATE documents SET page_count = ?, title = ?, doc_type = ?, document_date = ?,"
-            " date_source = ?, parties = ?, addresses = ?, reference_numbers = ?,"
-            " status = 'ready', error = ?, updated_at = ? WHERE id = ?",
-            (
-                len(pages),
-                meta.title,
-                meta.doc_type,
-                meta.document_date,
-                meta.date_source,
-                json.dumps(meta.parties, ensure_ascii=False),
-                json.dumps(meta.addresses, ensure_ascii=False),
-                json.dumps(meta.reference_numbers, ensure_ascii=False),
-                meta.warning,
-                now_iso(),
-                doc_id,
-            ),
-        )
+        # 8. Publish to the folder and index here
+        with view.open("rb") as f:
+            archive.write_atomic(current.view_path(doc_id), f)
+
+    with archive.lock():
+        with get_conn() as conn, transaction(conn):
+            if conn.execute("SELECT 1 FROM documents WHERE id = ?", (doc_id,)).fetchone() is None:
+                raise DocumentGone(doc_id)
+            conn.execute("DELETE FROM chunks WHERE document_id = ?", (doc_id,))
+            conn.executemany(
+                "INSERT INTO chunks (document_id, page, chunk_index, text, embedding) VALUES (?, ?, ?, ?, ?)",
+                [(doc_id, c.page, c.index, c.text, to_blob(v)) for c, v in zip(chunks, vectors)],
+            )
+            conn.execute(
+                "UPDATE documents SET page_count = ?, title = ?, doc_type = ?, document_date = ?,"
+                " date_source = ?, parties = ?, addresses = ?, reference_numbers = ?,"
+                " status = 'ready', error = ?, updated_at = ? WHERE id = ?",
+                (
+                    len(pages),
+                    meta.title,
+                    meta.doc_type,
+                    meta.document_date,
+                    meta.date_source,
+                    json.dumps(meta.parties, ensure_ascii=False),
+                    json.dumps(meta.addresses, ensure_ascii=False),
+                    json.dumps(meta.reference_numbers, ensure_ascii=False),
+                    meta.warning,
+                    now_iso(),
+                    doc_id,
+                ),
+            )
+        archive.publish(doc_id, vectors)
     get_index().sync()
 
 
@@ -126,18 +140,31 @@ def _finish(job_id: int, doc_id: str, error: str | None) -> None:
                 "UPDATE documents SET status = 'failed', error = ?, updated_at = ? WHERE id = ?",
                 (error, ts, doc_id),
             )
+    if error:
+        try:
+            archive.publish(doc_id)  # other computers see the failure and its reason
+        except (OSError, archive.ArchiveError) as exc:
+            log.warning("Could not record the failure in the archive folder: %s", type(exc).__name__)
 
 
 def process_next_job() -> bool:
-    """Run one queued job. Returns False when the queue is empty."""
+    """Run one queued job. Returns False when the queue is empty (or the archive folder is
+    not available: the jobs wait until it is)."""
+    if not archive.is_open():
+        return False
     claimed = claim_next_job()
     if claimed is None:
         return False
     job_id, doc_id = claimed
     try:
+        archive.publish(doc_id)  # "processing", with a fresh time: not stale for other computers
         ingest_document(doc_id)
     except DocumentGone:
-        storage.delete_files(doc_id)  # a delete raced with processing
+        # Deleted while being processed: drop what was written for it meanwhile.
+        try:
+            archive.remove_derived(doc_id)
+        except (OSError, archive.ArchiveError):
+            pass
         return True
     except IngestError as exc:
         log.info("Document %s failed: %s", doc_id, exc)

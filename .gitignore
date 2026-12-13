@@ -7,6 +7,8 @@ __pycache__/
 .pytest_cache/
 tests/fixtures/docs/
 backups/
+# Local archive folders: the spețe themselves, never part of the repository
+arhive/
 *.tar.gz
 # Internal build spec, not part of the product
 /Notary document finder MVP build spec.pdf

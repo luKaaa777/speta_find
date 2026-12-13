@@ -105,6 +105,7 @@ async function startApp() {
   show($("#app"), true);
   switchTab(state.activeTab);
   loadSearchModels();
+  loadArchive();
 }
 
 $("#start-retry").addEventListener("click", () => {
@@ -118,9 +119,16 @@ function switchTab(name) {
   state.activeTab = name;
   document.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === name)));
   for (const tab of ["search", "add", "all", "settings"]) show($(`#tab-${tab}`), tab === name);
-  if (name === "settings") loadSettings();
-  if (name === "all") loadDocs();
-  else stopDocsTimer();
+  if (name === "settings") {
+    loadSettings();
+    loadArchive();
+  }
+  if (name === "all") {
+    loadDocs();
+    syncArchive()
+      .then((r) => { if (r.added || r.updated || r.removed) loadDocs(); })
+      .catch(() => {});
+  } else stopDocsTimer();
   if (name === "search") {
     $("#search-input").focus();
     loadSearchModels();
@@ -625,7 +633,7 @@ function docRow(doc) {
 
   const buttons = [
     el("button", { class: "link", type: "button", text: S.docs.edit, onclick: () => editRow(tr, doc) }),
-    doc.status === "failed"
+    doc.can_retry
       ? el("button", {
           class: "link",
           type: "button",
@@ -695,6 +703,199 @@ document.querySelectorAll("th[data-sort]").forEach((th) =>
 $("#filter-status").addEventListener("change", (e) => { state.docs.status = e.target.value; state.docs.page = 1; loadDocs(); });
 $("#docs-prev").addEventListener("click", () => { state.docs.page -= 1; loadDocs(); });
 $("#docs-next").addEventListener("click", () => { state.docs.page += 1; loadDocs(); });
+
+// ---------------------------------------------------------------------------
+// Archive folder
+
+const archiveState = { status: null, browse: null };
+
+function archiveMessage(text, isError) {
+  const node = $("#archive-message");
+  node.textContent = text || "";
+  node.classList.toggle("error", Boolean(isError));
+  show(node, Boolean(text));
+}
+
+function renderArchive(status) {
+  archiveState.status = status;
+  const loc = status.location;
+  const badge = $("#archive-badge");
+  badge.textContent = status.open && loc ? loc.name : S.archive.notOpen;
+  badge.classList.toggle("warn", !status.open);
+  show(badge, true);
+  $("#archive-name").textContent = loc ? loc.name : S.archive.notOpen;
+  $("#archive-where").textContent = loc ? loc.display : "";
+  const parts = [t("archive.count", { count: countDocuments(status.documents) })];
+  if (status.pending) parts.push(t("archive.pending", { n: status.pending }));
+  $("#archive-count").textContent = status.open ? parts.join(" · ") : "";
+  showError($("#archive-error"), status.open ? "" : status.error);
+  $("#archive-import").disabled = !status.open;
+}
+
+async function loadArchive() {
+  try {
+    renderArchive(await api("GET", "/api/archive"));
+  } catch (err) {
+    showError($("#archive-error"), err.message);
+  }
+}
+
+// Other computers' changes: the server reads them every minute; this asks it now.
+async function syncArchive() {
+  const r = await api("POST", "/api/archive/sync");
+  renderArchive(r);
+  return r;
+}
+
+$("#archive-badge").addEventListener("click", () => switchTab("settings"));
+
+$("#archive-sync").addEventListener("click", async (e) => {
+  e.currentTarget.disabled = true;
+  const button = e.currentTarget;
+  archiveMessage(S.archive.syncing);
+  try {
+    archiveMessage(t("archive.synced", await syncArchive()));
+  } catch (err) {
+    archiveMessage(err.message, true);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+$("#archive-import").addEventListener("click", async (e) => {
+  if (!confirm(S.archive.importConfirm)) return;
+  const button = e.currentTarget;
+  button.disabled = true;
+  archiveMessage(S.archive.importing);
+  try {
+    const r = await api("POST", "/api/archive/import");
+    archiveMessage(t("archive.imported", { found: r.found, added: r.added, duplicates: r.duplicates.length, refused: r.refused.length }));
+    loadArchive();
+  } catch (err) {
+    archiveMessage(err.message, true);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+// The folder chooser lists folders on the server's side: this computer's archive
+// location and, when configured, the NAS share.
+async function browseFolders(root, path) {
+  showError($("#picker-error"), "");
+  try {
+    renderPicker(await api("GET", `/api/archive/browse?root=${root}&path=${encodeURIComponent(path)}`));
+  } catch (err) {
+    showError($("#picker-error"), err.message);
+  }
+}
+
+function childPath(data, name) {
+  return data.path ? `${data.path}/${name}` : name;
+}
+
+function renderPicker(data) {
+  archiveState.browse = data;
+  $("#picker-roots").replaceChildren(
+    ...data.roots.map((r) =>
+      el("button", {
+        type: "button",
+        role: "tab",
+        "aria-selected": String(r.index === data.root),
+        class: r.available ? "" : "unavailable",
+        text: r.available ? r.label : `${r.label} (${S.archive.unavailable})`,
+        onclick: () => browseFolders(r.index, ""),
+      })
+    )
+  );
+  $("#picker-location").replaceChildren(
+    data.parent !== null
+      ? el("button", { type: "button", class: "link", text: `↑ ${S.archive.up}`, onclick: () => browseFolders(data.root, data.parent) })
+      : "",
+    el("strong", { text: data.location.display }),
+    data.is_archive ? el("span", { class: "badge ready", text: data.is_current ? S.archive.isCurrent : S.archive.isArchive }) : ""
+  );
+  const list = $("#picker-folders");
+  list.replaceChildren(
+    ...data.folders.map((f) =>
+      el(
+        "li",
+        {},
+        el(
+          "button",
+          { type: "button", class: "folder", onclick: () => browseFolders(data.root, childPath(data, f.name)) },
+          el("span", { class: "folder-icon", "aria-hidden": "true" }),
+          el("span", { text: f.name }),
+          f.is_archive ? el("span", { class: "badge ready", text: S.archive.isArchive }) : ""
+        )
+      )
+    )
+  );
+  if (!data.folders.length) list.append(el("li", { class: "muted small", text: S.archive.noFolders }));
+  $("#picker-open").disabled = data.is_current;
+}
+
+$("#archive-change").addEventListener("click", () => {
+  const picker = $("#archive-picker");
+  if (!picker.hidden) {
+    show(picker, false);
+    return;
+  }
+  show(picker, true);
+  // Start next to the open archive, where its sibling archives are.
+  const loc = archiveState.status && archiveState.status.location;
+  if (loc && loc.root !== null) {
+    const parts = loc.path.split("/").filter(Boolean);
+    parts.pop();
+    browseFolders(loc.root, parts.join("/"));
+  } else {
+    browseFolders(0, "");
+  }
+});
+
+$("#picker-cancel").addEventListener("click", () => show($("#archive-picker"), false));
+
+async function createFolder() {
+  const name = $("#picker-new-name").value.trim();
+  const b = archiveState.browse;
+  if (!name || !b) return;
+  try {
+    renderPicker(await api("POST", "/api/archive/folders", { root: b.root, path: b.path, name }));
+    $("#picker-new-name").value = "";
+  } catch (err) {
+    showError($("#picker-error"), err.message);
+  }
+}
+
+$("#picker-create").addEventListener("click", createFolder);
+$("#picker-new-name").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    createFolder();
+  }
+});
+
+$("#picker-open").addEventListener("click", async (e) => {
+  const b = archiveState.browse;
+  if (!b) return;
+  if (!b.is_archive && !confirm(t("archive.confirmNew", { name: b.location.name }))) return;
+  const button = e.currentTarget;
+  button.disabled = true;
+  try {
+    const status = await api("POST", "/api/archive/open", { root: b.root, path: b.path });
+    renderArchive(status);
+    show($("#archive-picker"), false);
+    archiveMessage(t("archive.opened", { name: status.location.name }));
+    // What was on screen belonged to the previous archive.
+    resetViewer();
+    $("#results").replaceChildren(el("p", { class: "muted", text: S.search.hint }));
+    state.uploads = [];
+    renderUploads();
+  } catch (err) {
+    showError($("#picker-error"), err.message);
+  } finally {
+    button.disabled = false;
+  }
+});
 
 // ---------------------------------------------------------------------------
 // Settings: which language model to use

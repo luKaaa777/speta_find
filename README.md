@@ -11,7 +11,8 @@ problem was solved before. With Arhiva Notarială they describe the situation in
 words, for example *„acceptarea succesiunii de către un moștenitor minor”* (“acceptance of an
 inheritance by a minor heir”), and the matching speță opens straight away, at the right page.
 
-Everything runs on the office's own computer. Files never leave it.
+Everything runs on the office's own computer. Files never leave the office: they live in an
+archive folder, on the computer or on the office NAS.
 
 ![Searching in Arhiva Notarială: the match opens on the right at the page that matched](docs/imagini/cautare.png)
 
@@ -39,13 +40,19 @@ Everything runs on the office's own computer. Files never leave it.
   *Replace existing* or *Discard*.
 - **Newest first:** confirmed matches come first, ordered by date from newest to oldest, with
   possibly related spețe below; a built-in viewer and a download of the original.
+- **A folder you can hand over.** Spețe are kept as ordinary files in a folder of the user's
+  choice, with their titles, dates and search index alongside. A folder copied to another
+  computer opens at once, with nothing processed again.
+- **Several computers, one archive.** With the folder on the office NAS, every computer sees
+  what the others add, and each file is processed only once.
 - **Romanian interface** with light and dark mode.
 
 ## Privacy
 
 Arhiva Notarială was designed around professional secrecy:
 
-- Spețe, the database and the search index stay **on this computer only**.
+- Spețe, their details and the search index stay **in the archive folder only**: on this
+  computer or on the office NAS.
 - With the **local model** (the default), nothing leaves the computer, and after installation
   the app works **without an internet connection**.
 - The app can be opened **only from the computer it is installed on**. Other computers on the
@@ -58,14 +65,14 @@ Arhiva Notarială was designed around professional secrecy:
 | | |
 |---|---|
 | Backend | Python 3.12, FastAPI, background worker with jobs persisted in SQLite (survive restarts) |
-| Storage | SQLite (WAL) with FTS5 full-text index, files on disk, streamed uploads of any size |
+| Storage | A portable archive folder (files under their own names, plus one JSON record, a NumPy vector file and a viewer PDF per document, written atomically) that several computers can share on a NAS; each computer keeps a local SQLite (WAL) + FTS5 copy of the index, synced from the folder every minute; streamed uploads of any size |
 | Retrieval | Hybrid search: BM25 (FTS5) + dense vectors (`multilingual-e5-base`, local), merged with reciprocal rank fusion |
 | LLM layer | Pluggable providers: Ollama (local Gemma 3), any OpenAI-compatible API, Anthropic Claude via the official SDK; JSON-schema structured output with graceful fallbacks; per-search model choice |
 | Document pipeline | PDFium (pypdfium2) text extraction, OCRmyPDF/Tesseract for scans, LibreOffice for DOCX, LLM metadata extraction with a regex fallback for Romanian legal date formats |
 | Frontend | Plain HTML, CSS and JavaScript (no build step), all text in one strings file, light/dark theme |
 | Security | No login by design; access restricted to this computer with Host-header (DNS-rebinding) and Origin / Sec-Fetch-Site (cross-site request) checks, strict CSP |
 | Packaging | Docker Compose (app + Ollama), install / backup / restore / update scripts for Windows, macOS and Linux |
-| Quality | 90+ automated tests (fake embedder and LLM, run offline in seconds) and a retrieval/answer evaluation on invented Romanian, English and Dutch documents |
+| Quality | 110+ automated tests (fake embedder and LLM, run offline in seconds) and a retrieval/answer evaluation on invented Romanian, English and Dutch documents |
 
 More in the [technical documentation](docs/en/TECHNICAL.md).
 
@@ -116,7 +123,7 @@ names are Romanian:
 | `instaleaza` (install) | First installation (safe to run again; no data is lost) |
 | `porneste` (start) | Starts the app and opens it in the browser |
 | `opreste` (stop) | Stops the app |
-| `backup` | Full backup into the `backups/` folder |
+| `backup` | Full backup into the `backups/` folder (an archive on a NAS is backed up with the NAS) |
 | `restaurare` (restore) | Restores the archive from a backup |
 | `actualizeaza` (update) | Moves to a new version (makes a backup first) |
 

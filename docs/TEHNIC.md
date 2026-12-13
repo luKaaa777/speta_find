@@ -14,6 +14,7 @@ interfața HTTP, fiecare fișier este un „document” (`documents`).
 1. [Arhitectură](#1-arhitectură)
 2. [Structura proiectului](#2-structura-proiectului)
 3. [Cum funcționează](#3-cum-funcționează)
+   - [Folderul arhivei](#folderul-arhivei)
 4. [Modele de limbaj](#4-modele-de-limbaj)
 5. [Securitate: fără autentificare, doar local](#5-securitate-fără-autentificare-doar-local)
 6. [Configurare](#6-configurare)
@@ -28,7 +29,9 @@ interfața HTTP, fiecare fișier este un „document” (`documents`).
 
 ## 1. Arhitectură
 
-Un singur proces Python (FastAPI + uvicorn), un fișier SQLite și un folder de fișiere:
+Un singur proces Python (FastAPI + uvicorn), un **folder al arhivei** (fișierele spețelor și,
+alături, titlurile, datele și indexul lor) și un fișier SQLite cu copia locală a indexului și
+setările calculatorului:
 
 | Componentă | Tehnologie |
 |---|---|
@@ -43,8 +46,11 @@ Un singur proces Python (FastAPI + uvicorn), un fișier SQLite și un folder de 
 | Procesare în fundal | un fir de execuție; sarcinile sunt păstrate în baza de date și supraviețuiesc repornirilor |
 
 Cu Docker Compose rulează două containere: `app` (imaginea construită din `Dockerfile`) și
-`ollama` (imaginea oficială `ollama/ollama`, fără port publicat). Datele sunt în volumele
-`arhiva-notariala_date` (montat la `/app/data`) și `arhiva-notariala_modele` (modelele Ollama).
+`ollama` (imaginea oficială `ollama/ollama`, fără port publicat). Folderul `./arhive` de lângă
+aplicație este montat la `/arhive/local` (locația *Acest calculator*); setările și indexul local
+sunt în volumul `arhiva-notariala_date` (montat la `/app/data`), iar modelele Ollama în
+`arhiva-notariala_modele`. Cu `docker-compose.nas.yml`, un folder SMB este montat de Docker
+(volumul `arhiva-notariala_nas`, driver `cifs`) la `/arhive/nas`.
 Numele proiectului Compose este fixat (`name: arhiva-notariala`), ca volumele să rămână aceleași
 indiferent de numele folderului.
 
@@ -59,8 +65,9 @@ app/
   guard.py           acces doar local (Host, Origin, Sec-Fetch-Site)
   config.py          setările din .env
   db.py              schema SQLite, migrări
-  documents.py       adăugare, listare, editare, ștergere (comun pentru interfață și import)
-  storage.py         fișierele de pe disc: data/files/{id}/original.*, view.pdf
+  archive.py         folderul arhivei: formatul, scrierea înregistrărilor, sincronizarea, alegerea folderului
+  documents.py       adăugare, listare, editare, ștergere, import (comun pentru interfață și linia de comandă)
+  storage.py         fișierele originale (în folderul arhivei, sub numele lor) și copiile pentru vizualizare
   embeddings.py      modelul e5 și indexul vectorial din memorie
   import_folder.py   importul unui folder din linia de comandă
   ingest/            procesarea documentelor: conversie, extragere, OCR, detalii, fragmente
@@ -80,10 +87,11 @@ docs/                ghiduri și capturi de ecran
 
 Fiecare fișier este:
 
-1. copiat pe disc în bucăți de 1 MB (fără limită de mărime; fișierul nu este ținut întreg în
-   memorie), cu calculul SHA-256 pentru detectarea duplicatelor;
-2. convertit în `view.pdf` pentru vizualizare (LibreOffice pentru DOCX; imaginile sunt puse
-   într-o pagină PDF cu Pillow);
+1. copiat în folderul arhivei, sub numele lui (curățat de caracterele pe care Windows sau un
+   NAS nu le acceptă; la un nume existent se adaugă „ (2)”), în bucăți de 1 MB (fără limită de
+   mărime), cu calculul SHA-256 pentru detectarea duplicatelor;
+2. convertit într-un PDF pentru vizualizare (LibreOffice pentru DOCX; imaginile sunt puse
+   într-o pagină PDF cu Pillow), într-un folder temporar local, apoi copiat în `.arhiva/`;
 3. citit pagină cu pagină cu PDFium (pypdfium2); dacă vreo pagină are sub 25 de caractere, se rulează
    `ocrmypdf --skip-text -l ron+eng` și textul se extrage din nou;
 4. trimis modelului de limbaj (primele 2 pagini și sfârșitul ultimei pagini, unde apare adesea
@@ -96,11 +104,60 @@ Fiecare fișier este:
    încărcării;
 6. împărțit în fragmente de aproximativ 1.500 de caractere, cu suprapunere de 200, care nu
    trec peste granița paginii;
-7. indexat: vectori e5 locali și FTS5.
+7. indexat: vectori e5 locali și FTS5;
+8. publicat în folderul arhivei (vedeți mai jos).
 
 Dacă modelul de limbaj nu răspunde, documentul **nu** eșuează: textul este indexat, titlul
 provine din numele fișierului, data din expresiile regulate, tipul este „altele”, iar o notă
 cere verificarea detaliilor.
+
+### Folderul arhivei
+
+Formatul 1:
+
+```
+<folder>/                      fișierele spețelor, sub numele lor (subfolderele sunt permise)
+<folder>/Șterse/               fișierele șterse din aplicație, cu subfolderul lor
+<folder>/.arhiva/arhiva.json   {format, id, created_at, app_version, embedding_model}
+<folder>/.arhiva/spete/<uuid>.json       înregistrarea: detaliile, starea, fragmentele (text și pagină)
+<folder>/.arhiva/vectori/<uuid>.npy      vectorii fragmentelor (float32, câte un rând pe fragment)
+<folder>/.arhiva/vizualizare/<uuid>.pdf  copia pentru vizualizare
+```
+
+**De ce nu o bază de date comună.** SQLite nu este sigur pe un folder de rețea (blocările SMB
+nu sunt de încredere), iar o bază de date coruptă ar însemna toată arhiva. De aceea în folder
+sunt doar fișiere independente, câte unul pe speță, iar fiecare calculator are propria bază de
+date SQLite (`DATA_DIR/app.db`), o copie de lucru reconstruită din folder.
+
+- **Scriere.** Fiecare fișier este scris într-un fișier temporar (`.nume.xxxx.part`) și apoi
+  înlocuit atomic (`os.replace`). Vectorii și copia de vizualizare sunt scrise înaintea
+  înregistrării, deci o înregistrare vizibilă are întotdeauna datele ei. Numele fișierelor noi
+  sunt rezervate cu `O_CREAT | O_EXCL`, deci două calculatoare nu pot alege același nume.
+- **Sincronizare.** La fiecare 60 de secunde (și la cerere: `POST /api/archive/sync`, fila
+  *Toate spețele*), aplicația listează `.arhiva/spete/` și compară semnătura fiecărei
+  înregistrări (mărime și `mtime_ns`) cu cea reținută local (`documents.record_sig`).
+  Înregistrările noi sau schimbate sunt citite, validate și încărcate (vectorii din `.npy`,
+  fără recalculare); documentele a căror înregistrare a dispărut sunt șterse local.
+  Documentele pe care acest calculator le are în lucru sunt sărite.
+- **Procesare.** Doar calculatorul care a adăugat un fișier îl procesează. Starea
+  (`queued` → `processing` → `ready`/`failed`) este publicată în înregistrare la fiecare pas.
+  O înregistrare rămasă `queued`/`processing` mai mult de 30 de minute fără ca acest calculator
+  să o aibă în lucru poate fi preluată cu `POST /api/documents/{id}/retry` (câmpul `can_retry`).
+- **Alt model de indexare.** Dacă vectorii au fost calculați cu alt `EMBEDDING_MODEL`, doar ei
+  sunt recalculați, din textul fragmentelor; textul nu este extras din nou.
+- **Conflicte.** Ultima scriere câștigă. Două editări simultane ale aceleiași spețe păstrează
+  ultima salvare.
+- **Securitate.** Un folder primit de la altcineva nu este de încredere: identificatorii
+  trebuie să fie UUID-uri, `file_path` trebuie să rămână în folder (după rezolvarea căii), iar
+  câmpurile, numărul de fragmente și dimensiunile vectorilor sunt limitate și verificate.
+  Alegerea folderului este limitată la locațiile din `ARCHIVE_ROOTS`.
+- **Compatibilitate.** Un folder cu `format` mai mare decât cel cunoscut este refuzat.
+- **Migrare de la 1.0.** La prima pornire, dacă baza de date are documente fără `file_path`,
+  fișierele din `DATA_DIR/files/{id}/` sunt copiate în folderul arhivei implicite, sub numele
+  lor originale, cu vectorii din baza de date. Folderul vechi este lăsat pe loc.
+
+Setările modelului de limbaj, cheia API și istoricul căutărilor (`search_log`) rămân doar în
+baza de date locală.
 
 ### Căutarea
 
@@ -153,7 +210,9 @@ Aplicația nu are parolă; este gândită pentru un singur calculator:
   `X-Frame-Options: DENY` (`SAMEORIGIN` pentru vizualizatorul de documente), o politică
   Content-Security-Policy strictă în pagină, `Cache-Control: no-store` pentru API.
 - Cheia API a serviciului online este păstrată în `app.db` și nu este trimisă niciodată înapoi
-  browserului.
+  browserului. Nu este scrisă în folderul arhivei.
+- Conținutul unui folder de arhivă este tratat ca date nesigure (vedeți
+  [Folderul arhivei](#folderul-arhivei)).
 - Jurnalul conține doar identificatorii documentelor, nu numele fișierelor (care conțin adesea
   numele clienților).
 
@@ -168,7 +227,8 @@ Setările se citesc din variabile de mediu sau din `.env` (vedeți `.env.example
 |---|---|---|
 | `HOST` / `PORT` | `127.0.0.1` / `8000` | Unde ascultă serverul fără Docker. Cu Docker, `HOST` este setat de imagine; `PORT` din `.env` schimbă portul publicat |
 | `ALLOWED_HOSTS` | `127.0.0.1,localhost,::1` | Numele acceptate în antetul `Host` |
-| `DATA_DIR` | `./data` | Baza de date și fișierele (în Docker: `/app/data`, volumul `date`) |
+| `DATA_DIR` | `./data` | Baza de date locală: setările, istoricul căutărilor, copia indexului (în Docker: `/app/data`, volumul `date`) |
+| `ARCHIVE_ROOTS` | `Acest calculator=DATA_DIR/arhive` | Locațiile în care se pot alege sau crea foldere de arhivă: `Etichetă=cale`, separate prin `;`. Prima este folosită pentru arhiva implicită. În Docker: `Acest calculator=/arhive/local` și, cu NAS, `NAS=/arhive/nas` |
 | `LLM_PROVIDER` | `local` | `local`, `online` sau `off`; doar valoarea de pornire |
 | `OLLAMA_URL` | `http://localhost:11434` | Serverul Ollama (în Docker Compose: `http://ollama:11434`, fix) |
 | `LOCAL_MODEL` | `gemma3:4b` | Orice model instalat în Ollama |
@@ -205,8 +265,10 @@ La prima pornire se descarcă modelul de indexare (aproximativ 1,1 GB) în memor
 Hugging Face. Fără LibreOffice, fișierele Word se pot vizualiza doar ca text simplu; fără
 Tesseract, paginile scanate și imaginile eșuează cu un mesaj clar.
 
-Importul unui folder: `.venv/bin/python -m app.import_folder /cale/arhiva` (`--no-wait` doar
-pune fișierele în coadă).
+Importul unui folder din afara arhivei: `.venv/bin/python -m app.import_folder /cale/folder`
+(`--no-wait` doar pune fișierele în coadă). Fișierele sunt copiate în folderul arhivei. Pentru
+fișiere aflate deja în folderul arhivei se folosește `POST /api/archive/import` (butonul
+*Importă fișierele din folder*).
 
 ## 8. Izolare completă de internet
 
@@ -247,14 +309,20 @@ Toate rutele răspund doar cererilor locale (secțiunea 5).
 
 | Rută | Rol |
 |---|---|
-| `GET /api/health` | Starea: versiune, număr de documente și fragmente, furnizorul modelului |
+| `GET /api/health` | Starea: versiune, număr de documente și fragmente, furnizorul modelului, dacă o arhivă este deschisă |
 | `GET /api/session` | Versiunea și tipurile de documente (interfața nu le mai folosește) |
 | `POST /api/documents` | Încărcare (multipart `files[]`; opțional `on_duplicate` = `refuse` / `keep` / `replace` și `replace_id`) |
 | `GET /api/documents` | Listă paginată (`status`, `doc_type`, `page`, `page_size`, `sort`, `order`) |
 | `GET /api/documents/{id}` | Un document |
 | `PATCH /api/documents/{id}` | Editare: `title`, `document_date` (și `doc_type`, nefolosit de interfață) |
-| `DELETE /api/documents/{id}` | Ștergere |
-| `POST /api/documents/{id}/retry` | Reprocesarea unui document eșuat |
+| `DELETE /api/documents/{id}` | Ștergere: fișierul este mutat în `Șterse/`, înregistrarea și datele derivate sunt șterse |
+| `POST /api/documents/{id}/retry` | Reprocesarea unui document eșuat sau a unuia lăsat neterminat de alt calculator (`can_retry`) |
+| `GET /api/archive` | Arhiva deschisă: locul, numărul de documente, eroarea curentă, locațiile |
+| `GET /api/archive/browse` | Conținutul unui folder (`root`, `path`): subfoldere, dacă sunt arhive |
+| `POST /api/archive/folders` | Crearea unui folder (`root`, `path`, `name`) |
+| `POST /api/archive/open` | Deschiderea unui folder ca arhivă (`root`, `path`); 409 la trecerea la altă arhivă cât timp acest calculator mai procesează fișiere |
+| `POST /api/archive/sync` | Sincronizare imediată; răspunde cu `added`, `updated`, `removed` |
+| `POST /api/archive/import` | Adăugarea fișierelor din folderul arhivei care nu sunt încă în arhivă |
 | `POST /api/search` | Căutare: `query`, opțional `model: {provider, model}` |
 | `GET /api/search/models` | Modelele disponibile pentru căutare |
 | `GET`/`PUT /api/settings` | Setările modelului de limbaj |
@@ -296,5 +364,13 @@ Clienții actualizează dezarhivând noua versiune peste cea veche și rulând `
   fragmente (în jur de 5.000 de fișiere). Peste acest volum, ar trebui folosit sqlite-vec sau
   pgvector.
 - Datele numerice ca 03/04/2024 sunt citite zi-lună-an (3 aprilie).
+- **Folderul arhivei.** Fișierele redenumite sau mutate în afara aplicației nu sunt urmărite
+  (speța rămâne, dar originalul nu se mai deschide), iar fișierele puse în folder în afara
+  aplicației sunt adăugate doar cu *Importă fișierele din folder*. Modificările de pe alte
+  calculatoare apar după cel mult un minut. Două copii ale aceluiași folder modificate separat
+  nu se unesc.
+- **NAS.** Testat cu două instanțe Docker pe același folder (montat local), nu încă pe un NAS
+  real prin SMB. Dacă NAS-ul nu este accesibil la pornire, containerul nu pornește (Docker nu
+  poate monta volumul).
 - Testat pe Linux x86-64. Imaginea Docker ar trebui să se construiască și pe Windows (WSL 2) și
   pe Mac cu procesor Apple, dar acestea nu au fost încă verificate.

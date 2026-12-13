@@ -1,4 +1,4 @@
-"""Save, read and delete files under DATA_DIR/files/{doc_id}/."""
+"""File types, and where a document's files are in the open archive folder (see archive.py)."""
 
 from __future__ import annotations
 
@@ -8,7 +8,6 @@ import zipfile
 from pathlib import Path
 from typing import BinaryIO, Union
 
-from .config import get_settings
 
 # Detected type -> (mime type, file extension)
 SUPPORTED = {
@@ -19,6 +18,9 @@ SUPPORTED = {
 }
 SUPPORTED_EXTENSIONS = {".pdf", ".docx", ".jpg", ".jpeg", ".png"}
 EXT_BY_MIME = {mime: ext for mime, ext in SUPPORTED.values()}
+# Accepted file name endings per type; the first is used when a name has none of them.
+EXTENSIONS = {"pdf": (".pdf",), "docx": (".docx",), "jpg": (".jpg", ".jpeg"), "png": (".png",)}
+EXTENSIONS_BY_MIME = {SUPPORTED[kind][0]: exts for kind, exts in EXTENSIONS.items()}
 CHUNK = 1024 * 1024
 
 # File contents: bytes, or a seekable binary file (an upload spooled to disk, an open file).
@@ -57,29 +59,33 @@ def detect_type(source: Source) -> str | None:
     return None
 
 
-def doc_dir(doc_id: str) -> Path:
-    return get_settings().files_dir / doc_id
+def original_path(doc: dict) -> Path:
+    """The document's file in the open archive folder."""
+    from .archive import current
 
-
-def original_path(doc_id: str, mime_type: str) -> Path:
-    return doc_dir(doc_id) / f"original.{EXT_BY_MIME[mime_type]}"
+    return current().original_path(doc.get("file_path"))
 
 
 def view_path(doc_id: str) -> Path:
-    return doc_dir(doc_id) / "view.pdf"
+    from .archive import current
+
+    return current().view_path(doc_id)
 
 
-def save_original(doc_id: str, mime_type: str, source: Source) -> Path:
-    path = original_path(doc_id, mime_type)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".part")
+def save_original(filename: str, kind: str, source: Source) -> str:
+    """Copy a new file into the archive folder under its own name ("nume (2).pdf" if taken).
+    Returns its path relative to the folder."""
+    from .archive import current, reserve_name, safe_filename
+
+    archive = current()
+    stem, suffix = safe_filename(filename, EXTENSIONS[kind])
+    path = reserve_name(archive.root, stem, suffix)
     f = as_stream(source)
     f.seek(0)
-    with tmp.open("wb") as out:
-        shutil.copyfileobj(f, out, CHUNK)
-    tmp.replace(path)
-    return path
-
-
-def delete_files(doc_id: str) -> None:
-    shutil.rmtree(doc_dir(doc_id), ignore_errors=True)
+    try:
+        with path.open("wb") as out:
+            shutil.copyfileobj(f, out, CHUNK)
+    except BaseException:
+        path.unlink(missing_ok=True)
+        raise
+    return path.relative_to(archive.root).as_posix()

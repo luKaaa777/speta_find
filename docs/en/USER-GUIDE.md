@@ -21,9 +21,10 @@ with its English meaning in parentheses.
 5. [The list of all spețe](#5-the-list-of-all-spețe)
 6. [Correcting the title and date](#6-correcting-the-title-and-date)
 7. [Choosing the language model](#7-choosing-the-language-model)
-8. [Light and dark mode](#8-light-and-dark-mode)
-9. [Privacy and data safety](#9-privacy-and-data-safety)
-10. [Frequently asked questions](#10-frequently-asked-questions)
+8. [The archive folder](#8-the-archive-folder)
+9. [Light and dark mode](#9-light-and-dark-mode)
+10. [Privacy and data safety](#10-privacy-and-data-safety)
+11. [Frequently asked questions](#11-frequently-asked-questions)
 
 ---
 
@@ -36,7 +37,8 @@ with its English meaning in parentheses.
 3. **Open** the result: the speță appears on the right, at the page that matched.
 
 The app has four tabs in the top bar: **Căutare** (Search), **Adăugare fișiere** (Add files),
-**Toate spețele** (All spețe) and **Setări** (Settings). On the right of the bar is the
+**Toate spețele** (All spețe) and **Setări** (Settings). On the right of the bar are the name
+of the open archive folder (see [section 8](#8-the-archive-folder)) and the
 **Mod întunecat** (Dark mode) switch.
 
 ---
@@ -83,13 +85,16 @@ A file can hold:
 
 Spețe do not need to be sorted into categories. The app finds them by their content.
 
+The file is kept in the archive folder under its own name. If a file with that name already
+exists, the new one gets a number, for example *speta (2).pdf*; no file is ever overwritten.
+
 ### What happens next
 
 Each file appears in the list with its status:
 
 | Status | Meaning |
 |---|---|
-| **Se încarcă** (Uploading) | The file is being copied into the archive |
+| **Se încarcă** (Uploading) | The file is being copied into the archive folder |
 | **În așteptare** (Waiting) | Waiting its turn to be read |
 | **Se procesează** (Processing) | The app is reading the text, recognising scans and filling in the details |
 | **Gata** (Ready) | The file is in the archive and can be found by a search |
@@ -216,9 +221,11 @@ The **Toate spețele** (All spețe) tab shows the whole archive, 50 files per pa
   *Eșuat* (Failed)).
 - **Opening:** click the title.
 - **Editează** (Edit): corrects the title and date right in the list.
-- **Reîncearcă** (Retry): processes a failed file again.
-- **Șterge** (Delete): removes the file from the archive for good. The app asks for confirmation.
-  **Deleting cannot be undone** (except by restoring a backup).
+- **Reîncearcă** (Retry): processes a failed file again (or one another computer left
+  unfinished, see [section 8](#the-archive-on-a-nas-several-computers)).
+- **Șterge** (Delete): takes the speță out of the archive, after confirmation. The file is not
+  destroyed: it is moved to the **Șterse** (Deleted) subfolder of the archive folder, where it
+  can be recovered (see the [FAQ](#11-frequently-asked-questions)).
 
 Hovering over a date shows where it came from: *data citită din document* (date read from the
 document), *data găsită în text* (date found in the text), *data setată manual* (date set by
@@ -295,7 +302,84 @@ type a new one; left empty, the field keeps the existing key.
 
 ---
 
-## 8. Light and dark mode
+## 8. The archive folder
+
+Spețe are kept in an **archive folder**, as ordinary files under their own names. The name of
+the open folder is shown on the right of the top bar; clicking it opens **Setări** (Settings),
+where the **Arhiva** (Archive) section shows the folder's location and the number of spețe.
+
+The folder holds:
+
+- the spețe files, under the names they were added with;
+- the **Șterse** (Deleted) subfolder, with the files deleted in the app;
+- a hidden subfolder, **.arhiva**, with the title, date and search index of every speță. Do not
+  change or delete it: thanks to it, the folder opens at once on any computer, with nothing
+  processed again.
+
+By default the app uses the *Arhiva Notarială* folder in the **Acest calculator** (This
+computer) location: the `arhive` folder inside the app folder.
+
+### Choosing another folder
+
+1. In **Setări** (Settings), **Arhiva** (Archive) section, press **Schimbă folderul…** (Change
+   folder).
+2. The available locations are at the top: **Acest calculator** (This computer) and, if one was
+   set up, the office NAS. Click a folder to open it; **Înapoi la folderul părinte** (Back to the
+   parent folder) goes up one level. Folders marked *arhivă* (archive) have been used by the app
+   before.
+3. For a new archive, type a name in the box at the bottom and press **Creează folderul**
+   (Create folder).
+4. Press **Deschide acest folder** (Open this folder). A folder that is not an archive yet
+   becomes a new, empty one (the app asks for confirmation).
+
+The folder cannot be changed while this computer is processing files. Settings (the language
+model, the API key) and search history belong to the computer: they do not change with the
+folder and are not stored in it.
+
+### Handing an archive to someone else
+
+Copy the **whole folder** (with everything in it) to an external drive or a USB stick. The
+person who receives it puts it in their app's `arhive` folder and opens it with
+**Schimbă folderul…** (Change folder). The spețe appear at once, with their titles, dates and
+corrections; nothing is processed again.
+
+### Files put straight into the folder
+
+Files copied into the archive folder from outside the app (for example with File Explorer or
+Finder) are **not** added automatically. Press **Importă fișierele din folder** (Import the
+folder's files): the app looks for PDF, Word, JPG and PNG files that are not in the archive yet
+(except those in *Șterse*) and adds them where they are, without copying them. Each new file is
+processed once, on the computer that imported it.
+
+Do not rename or move files that are already in the archive: the app can no longer find them
+(the speță stays in the list, but the file no longer opens). Put the file back under its
+original name and place.
+
+### The archive on a NAS (several computers)
+
+If the office has a NAS set up (see the
+[Installation guide](INSTALLATION.md#11-archive-on-a-nas)), the app is installed on every
+computer and each one opens **the same folder** on the NAS. Then:
+
+- every computer sees the spețe the others add within a minute; **Sincronizează acum** (Sync
+  now) brings them at once, and the *Toate spețele* (All spețe) tab brings them each time it
+  is opened;
+- a file is processed only once, on the computer that added it; the others receive the finished
+  result;
+- title and date corrections and deletions reach the other computers too. If two people correct
+  the same speță at the same time, the last save wins;
+- each computer keeps its own settings and its own search history.
+
+If a computer was switched off while processing a file, after 30 minutes the file can be
+processed from another computer: in *Toate spețele* (All spețe), press **Reîncearcă** (Retry)
+next to it.
+
+If the NAS cannot be reached (network down, NAS switched off), a message appears in **Setări**
+(Settings) and in the top bar. The app tries again by itself every minute.
+
+---
+
+## 9. Light and dark mode
 
 ![Search in dark mode](../imagini/cautare-mod-intunecat.png)
 
@@ -305,9 +389,11 @@ computer's colour setting. Open files keep their original colours.
 
 ---
 
-## 9. Privacy and data safety
+## 10. Privacy and data safety
 
-- Spețe, their details and the search index are kept **on this computer only**.
+- Spețe, their details and the search index are kept **in the archive folder only**: on this
+  computer or, if the office uses one, on the office NAS. Anyone with access to the folder can
+  read the spețe; give it only to people entitled to see them.
 - With the local model, **no information** is sent over the internet. The app also works with no
   internet connection.
 - The app can be opened **only from this computer**: neither other computers on the network nor
@@ -315,14 +401,16 @@ computer's colour setting. Open files keep their original colours.
 - The app's technical log contains no file names or content of the spețe.
 - **Backups** are made with the `backup` script (see the
   [Installation guide](INSTALLATION.md#8-backups-and-restore)). Whoever looks after the computer
-  should make them regularly and keep copies off the computer.
+  should make them regularly and keep copies off the computer. An archive on a NAS is backed
+  up together with the rest of the NAS.
 
 ---
 
-## 10. Frequently asked questions
+## 11. Frequently asked questions
 
 **Can I use the app from another computer or from a phone?**
-No. The archive is only available on the computer it is installed on.
+Not from a phone. From another computer, yes: install the app there too, then open the same
+folder on the NAS, or a copy of the folder (see [section 8](#8-the-archive-folder)).
 
 **What if the computer shuts down while files are being processed?**
 Nothing serious. At the next start, processing continues where it stopped.
@@ -349,9 +437,14 @@ No. Spețe are not sorted into categories; the app finds them by their content.
 Correct it with **Editează** (Edit), see section 6. A date corrected by hand stays as it is.
 
 **I deleted a speță by mistake.**
-Deleting is permanent. The file can only be recovered from a backup (the `restaurare` script),
-but a restore brings the **whole** archive back to the time of the backup. The simplest fix is to
-add the original file again, if you still have it.
+The file is in the **Șterse** (Deleted) subfolder of the archive folder. Move it back into the
+archive folder and press **Importă fișierele din folder** (Import the folder's files) in
+**Setări** (Settings). The speță is processed again, so a title or date corrected by hand has to
+be corrected once more.
+
+**Can I empty the Șterse folder?**
+Yes. The files there are no longer part of the archive; delete them once you are sure you no
+longer need them.
 
 **Can I add spețe in English?**
 Yes. The app is designed for spețe in Romanian but also recognises text in English.

@@ -7,6 +7,7 @@ from pathlib import Path
 import pypdfium2 as pdfium
 import pytest
 
+from app import archive
 from app.db import get_conn
 from app.ingest.chunk import chunk_pages, split_text
 from app.ingest.metadata import dutch_number, find_date
@@ -71,7 +72,7 @@ def test_changes_from_the_app_page_are_allowed(client, tmp_path):
 def test_health_is_open(client):
     r = client.get("/api/health")
     assert r.status_code == 200
-    assert set(r.json()) == {"ok", "version", "documents", "chunks", "llm_provider"}
+    assert set(r.json()) == {"ok", "version", "documents", "chunks", "archive_open", "llm_provider"}
 
 
 # --- upload and ingestion -----------------------------------------------------
@@ -221,8 +222,8 @@ def test_large_file_is_stored_whole(client, settings):
     body = b"%PDF-1.4\n" + bytes(range(256)) * (12 * 4096)
     [res] = upload(client, ("big.pdf", body))
     assert "id" in res
-    stored = settings.files_dir / res["id"] / "original.pdf"
-    assert stored.read_bytes() == body
+    stored = archive.current().root / "big.pdf"
+    assert res["file_path"] == "big.pdf" and stored.read_bytes() == body
     with get_conn() as conn:
         row = conn.execute("SELECT size_bytes, sha256 FROM documents WHERE id = ?", (res["id"],)).fetchone()
     import hashlib
@@ -292,20 +293,22 @@ def test_patch_and_manual_date(client, tmp_path):
     assert client.patch(f"/api/documents/{res['id']}", json={"title": "  "}).status_code == 400
 
 
-def test_delete_removes_rows_vectors_and_files(client, tmp_path, settings):
+def test_delete_removes_rows_vectors_and_moves_the_file_to_sterse(client, tmp_path, settings):
     from app.embeddings import get_index
 
     [res] = upload(client, make_pdf(tmp_path, ["Testament van Kees Meijer, Oudegracht 101"]))
     wait_done(client, res["id"])
-    doc_dir = settings.files_dir / res["id"]
-    assert doc_dir.exists()
+    a = archive.current()
+    derived = [a.record_path(res["id"]), a.vectors_path(res["id"]), a.view_path(res["id"])]
+    assert all(p.exists() for p in derived) and (a.root / "doc.pdf").exists()
     get_index().sync()
     before = len(get_index())
     assert client.post("/api/search", json={"query": "testament Meijer"}).json()["results"]
 
     assert client.delete(f"/api/documents/{res['id']}").status_code == 200
     assert client.get(f"/api/documents/{res['id']}").status_code == 404
-    assert not doc_dir.exists()
+    assert not any(p.exists() for p in derived)
+    assert not (a.root / "doc.pdf").exists() and (a.root / "Șterse" / "doc.pdf").exists()
     assert len(get_index()) == before - 1
     assert client.get("/api/documents").json()["total"] == 0
     with get_conn() as conn:

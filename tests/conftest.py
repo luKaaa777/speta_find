@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from app import embeddings
+from app import archive, embeddings
 from app.config import Settings, set_settings
 from app.ingest.metadata import find_date
 from app.llm import LLMError, set_llm
@@ -110,12 +110,14 @@ def settings(tmp_path):
         allowed_hosts=["testserver", "127.0.0.1", "localhost", "::1"],
     )
     set_settings(s)
+    archive.reset()
     embeddings.set_embedder(FakeEmbedder())
     embeddings.reset_index()
     set_llm(FakeLLM())
     yield s
     set_llm(None)
     embeddings.set_embedder(None)
+    archive.reset()
 
 
 @pytest.fixture

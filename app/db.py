@@ -1,4 +1,9 @@
-"""SQLite connection, schema, FTS5 triggers and the startup reset of jobs."""
+"""SQLite connection, schema, FTS5 triggers and the startup reset of jobs.
+
+This database is this computer's working copy of the open archive folder (see archive.py):
+it can always be rebuilt from the folder. It also keeps what belongs to this computer only:
+the language model settings (with any API key), the search history and the job queue.
+"""
 
 from __future__ import annotations
 
@@ -27,7 +32,9 @@ CREATE TABLE IF NOT EXISTS documents (
   status            TEXT NOT NULL CHECK (status IN ('queued','processing','ready','failed')),
   error             TEXT,
   uploaded_at       TEXT NOT NULL,
-  updated_at        TEXT NOT NULL
+  updated_at        TEXT NOT NULL,
+  file_path         TEXT,           -- the original, relative to the archive folder
+  record_sig        TEXT            -- size and time of the record in the folder last read
 );
 CREATE INDEX IF NOT EXISTS idx_documents_date ON documents(document_date DESC);
 CREATE INDEX IF NOT EXISTS idx_documents_sha ON documents(sha256);
@@ -125,11 +132,18 @@ def transaction(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
 
 
 def init_db() -> None:
-    settings = get_settings()
-    settings.files_dir.mkdir(parents=True, exist_ok=True)
     with get_conn() as conn:
         _drop_unique_sha256(conn)
         conn.executescript(SCHEMA)
+        _add_columns(conn)
+
+
+def _add_columns(conn: sqlite3.Connection) -> None:
+    """Columns added after the first version."""
+    have = {r["name"] for r in conn.execute("PRAGMA table_info('documents')")}
+    for name in ("file_path", "record_sig"):
+        if name not in have:
+            conn.execute(f"ALTER TABLE documents ADD COLUMN {name} TEXT")
 
 
 def _drop_unique_sha256(conn: sqlite3.Connection) -> None:

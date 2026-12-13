@@ -7,6 +7,7 @@ goto %1
 :setari
 rem Folderul principal al aplicatiei si adresa la care raspunde.
 cd /d "%~dp0..\.."
+if not exist "arhive" mkdir "arhive"
 set "PORT_APP=8000"
 if exist ".env" (
   for /f "tokens=1,* delims==" %%a in ('findstr /b /c:"PORT=" ".env" 2^>nul') do set "PORT_APP=%%b"

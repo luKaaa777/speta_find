@@ -2,7 +2,8 @@
 
     python -m app.import_folder PATH [--no-wait]
 
-Every supported file goes through the same code path as a browser upload. By default
+Every supported file goes through the same code path as a browser upload: it is copied
+into the open archive folder, under its own name (subfolders are not kept). By default
 the command also processes the queue itself and prints a summary when done. It can
 run while the web app is running; both then share the work.
 """
@@ -15,6 +16,7 @@ import sys
 import time
 from pathlib import Path
 
+from . import archive
 from .config import get_settings
 from .db import get_conn, init_db
 from .documents import add_document
@@ -43,6 +45,13 @@ def main(argv: list[str] | None = None) -> int:
 
     get_settings()
     init_db()
+    archive.startup()
+    if not archive.is_open():
+        print(archive.status()["error"], file=sys.stderr)
+        return 2
+    if root.is_relative_to(archive.current().root):
+        print("Acest folder este în arhivă. Folosiți „Importă fișierele din folder” din Setări.", file=sys.stderr)
+        return 2
     files = find_files(root)
     print(f"Am găsit {len(files)} fișiere acceptate în {root}")
 

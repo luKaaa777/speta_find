@@ -28,6 +28,20 @@ def _bool(value: str | None, default: bool) -> bool:
     return value.strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _roots(value: str | None, data_dir: Path) -> list[tuple[str, Path]]:
+    """ARCHIVE_ROOTS: "Label=/path;Other label=/other/path". The archive folder chooser can
+    only open folders inside these. Default: a folder "arhive" next to the database."""
+    roots: list[tuple[str, Path]] = []
+    for part in (value or "").replace("\n", ";").split(";"):
+        if not part.strip():
+            continue
+        label, sep, path = part.partition("=")
+        if not sep:
+            label, path = Path(part.strip()).name or part.strip(), part
+        roots.append((label.strip(), Path(path.strip()).expanduser().resolve()))
+    return roots or [("Acest calculator", (data_dir / "arhive").resolve())]
+
+
 def _int(value: str | None, default: int) -> int:
     if value is None or value.strip() == "":
         return default
@@ -54,13 +68,21 @@ class Settings:
     # Host names the browser may use to reach the app. There is no login, so requests
     # addressed to any other name (DNS rebinding from a web page) are refused.
     allowed_hosts: list[str] = field(default_factory=lambda: ["127.0.0.1", "localhost", "::1"])
+    # Where archive folders may be opened: (label shown in the app, folder). Empty: a folder
+    # "arhive" next to the database. The archive itself (files, records, viewer copies) lives
+    # in the chosen folder; data_dir keeps only this computer's index copy and settings.
+    archive_roots: list[tuple[str, Path]] = field(default_factory=list)
+
+    def roots(self) -> list[tuple[str, Path]]:
+        return self.archive_roots or [("Acest calculator", (self.data_dir / "arhive").resolve())]
 
     @property
     def db_path(self) -> Path:
         return self.data_dir / "app.db"
 
     @property
-    def files_dir(self) -> Path:
+    def legacy_files_dir(self) -> Path:
+        """Where versions before shared archive folders kept the files."""
         return self.data_dir / "files"
 
 
@@ -79,7 +101,7 @@ def load_settings() -> Settings:
     return Settings(
         host=env.get("HOST", "127.0.0.1"),
         port=_int(env.get("PORT"), 8000),
-        data_dir=Path(env.get("DATA_DIR", "./data")).resolve(),
+        data_dir=(data_dir := Path(env.get("DATA_DIR", "./data")).resolve()),
         llm_provider=provider,
         local_model=env.get("LOCAL_MODEL", "").strip() or DEFAULT_LOCAL_MODEL,
         ollama_url=env.get("OLLAMA_URL", "http://localhost:11434").strip().rstrip("/"),
@@ -96,6 +118,7 @@ def load_settings() -> Settings:
             for h in env.get("ALLOWED_HOSTS", "127.0.0.1,localhost,::1").split(",")
             if h.strip()
         ],
+        archive_roots=_roots(env.get("ARCHIVE_ROOTS"), data_dir),
     )
 
 

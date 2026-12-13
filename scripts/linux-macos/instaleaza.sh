@@ -10,6 +10,12 @@ if [[ ! -f .env ]]; then
   ok "Am creat fișierul de configurare .env"
 fi
 
+# Pe Linux, aplicația din container scrie în arhive/ ca utilizatorul 1000. Dacă utilizatorul
+# acestui calculator are alt număr, folderul trebuie să-i permită să scrie.
+if [[ "$(uname)" == "Linux" && "$(id -u)" != "1000" ]]; then
+  chmod a+rwx arhive
+fi
+
 info "Se construiește aplicația (prima dată: 10–30 de minute, necesită internet)..."
 docker compose up -d --build
 

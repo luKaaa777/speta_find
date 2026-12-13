@@ -18,12 +18,18 @@ services:
       PORT: 8000
       DATA_DIR: /app/data
       OLLAMA_URL: http://ollama:11434
+      # Where archive folders can be opened (Settings › Arhiva). The NAS is added by
+      # docker-compose.nas.yml; see docs/INSTALARE.md.
+      ARCHIVE_ROOTS: "Acest calculator=/arhive/local"
     ports:
       - "127.0.0.1:${PORT:-8000}:8000"
     volumes:
-      # Database and files. A Docker volume rather than a folder: SQLite is not reliable on
-      # shared folders under Docker Desktop (Windows, macOS). Back it up with scripts/*/backup.
+      # This computer's copy of the index, its settings and search history. A Docker volume
+      # rather than a folder: SQLite is not reliable on shared folders under Docker Desktop.
       - date:/app/data
+      # Archive folders on this computer: the "arhive" folder next to the app. They hold only
+      # plain files (no database), so they can be copied and handed to someone else.
+      - ./arhive:/arhive/local
     depends_on:
       - ollama
     restart: unless-stopped

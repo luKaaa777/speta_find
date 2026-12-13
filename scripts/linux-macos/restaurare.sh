@@ -49,10 +49,15 @@ docker compose run --rm --no-deps -T --user 0 \
   -v "$folder:/restaurare:ro" \
   --entrypoint sh app -c '
     set -e
-    tar -tzf "/restaurare/$1" >/dev/null
-    find /app/data -mindepth 1 -delete
-    tar -xzf "/restaurare/$1" -C /app/data
-    chown -R 1000:1000 /app/data
+    tar -tzf "/restaurare/$1" >/tmp/continut
+    find /app/data /arhive/local -mindepth 1 -delete
+    if grep -q "^app/data/" /tmp/continut; then
+      tar -xzf "/restaurare/$1" -C /
+    else
+      # copie făcută de versiunea 1.0: doar folderul de date (mutat în arhivă la pornire)
+      tar -xzf "/restaurare/$1" -C /app/data
+    fi
+    chown -R 1000:1000 /app/data /arhive/local
   ' sh "$nume"
 
 pornire_aplicatie

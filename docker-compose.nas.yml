@@ -1,0 +1,23 @@
+# Archive folders on a NAS: an SMB (Windows/Samba) share that every computer of the office uses.
+# Switched on from .env (see .env.example and docs/INSTALARE.md, "Arhiva pe NAS"):
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.nas.yml
+#   COMPOSE_PATH_SEPARATOR=:
+#   NAS_ADRESA, NAS_DOSAR, NAS_UTILIZATOR, NAS_PAROLA
+# Docker mounts the share itself, so it works the same on Windows, macOS and Linux, without
+# mapping a network drive. After changing these values, run:
+#   docker compose down && docker volume rm arhiva-notariala_nas && docker compose up -d
+services:
+  app:
+    environment:
+      ARCHIVE_ROOTS: "Acest calculator=/arhive/local;${NAS_NUME:-NAS}=/arhive/nas"
+    volumes:
+      - nas:/arhive/nas
+
+volumes:
+  nas:
+    driver: local
+    driver_opts:
+      type: cifs
+      device: "//${NAS_ADRESA:?Completati NAS_ADRESA in .env}/${NAS_DOSAR:?Completati NAS_DOSAR in .env}"
+      # uid/gid 1000: the app's user in the container. The password must not contain commas.
+      o: "username=${NAS_UTILIZATOR:-guest},password=${NAS_PAROLA:-},uid=1000,gid=1000,file_mode=0664,dir_mode=0775,iocharset=utf8,vers=${NAS_SMB:-3.0}"

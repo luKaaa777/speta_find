@@ -9,7 +9,8 @@ Adăugați spețele biroului, fie câte una, fie culegeri întregi, apoi regăsi
 situații asemănătoare descriind-o cu propriile cuvinte: *„acceptarea succesiunii de către un
 moștenitor minor”*. Speța potrivită se deschide imediat, la pagina potrivită.
 
-Totul rulează pe calculatorul biroului. Fișierele nu sunt trimise nicăieri.
+Totul rulează pe calculatorul biroului. Fișierele nu sunt trimise nicăieri: stau într-un folder
+al arhivei, pe calculator sau pe NAS-ul biroului.
 
 ![Căutare în Arhiva Notarială: speța găsită se deschide în dreapta, la pagina potrivită](docs/imagini/cautare.png)
 
@@ -36,13 +37,19 @@ Totul rulează pe calculatorul biroului. Fișierele nu sunt trimise nicăieri.
 - **Rezultate ordonate de la cea mai nouă:** întâi spețele confirmate, de la cea mai nouă la
   cea mai veche, apoi cele posibil relevante; cu vizualizare integrată și descărcarea
   originalului.
+- **Un folder pe care îl puteți da mai departe.** Spețele stau ca fișiere obișnuite într-un
+  folder ales de dumneavoastră, cu titlurile, datele și indexul alături. Un folder copiat pe
+  alt calculator se deschide imediat, fără o nouă procesare.
+- **Mai multe calculatoare, o singură arhivă.** Cu folderul pe NAS-ul biroului, fiecare
+  calculator vede spețele adăugate de celelalte, iar fiecare fișier este procesat o singură dată.
 - **Interfață în limba română**, cu mod luminos și mod întunecat.
 
 ## Confidențialitate
 
 Arhiva Notarială a fost gândită pentru secretul profesional:
 
-- Spețele, baza de date și indexul de căutare sunt păstrate **doar pe acest calculator**.
+- Spețele, detaliile lor și indexul de căutare sunt păstrate **doar în folderul arhivei**: pe
+  acest calculator sau pe NAS-ul biroului.
 - Cu **modelul local** (implicit), nicio informație nu părăsește calculatorul. După instalare,
   aplicația funcționează **fără internet**.
 - Aplicația poate fi deschisă **doar de pe calculatorul pe care este instalată**. Alte
@@ -97,7 +104,7 @@ Scripturile se află în `scripts/windows/` (dublu-clic) și `scripts/linux-maco
 | `instaleaza` | Prima instalare (se poate rula din nou fără pierderi de date) |
 | `porneste` | Pornește aplicația și o deschide în browser |
 | `opreste` | Oprește aplicația |
-| `backup` | Copie de siguranță completă în folderul `backups/` |
+| `backup` | Copie de siguranță completă în folderul `backups/` (o arhivă de pe NAS se salvează cu NAS-ul) |
 | `restaurare` | Readuce arhiva dintr-o copie de siguranță |
 | `actualizeaza` | Trece la o versiune nouă (face întâi o copie de siguranță) |
 
@@ -108,8 +115,8 @@ Aplicația pornește automat odată cu Docker. Faceți copii de siguranță regu
 
 | Română | English | Pentru cine |
 |---|---|---|
-| [Ghid de instalare](docs/INSTALARE.md) | [Installation guide](docs/en/INSTALLATION.md) | Persoana care instalează aplicația: cerințe, instalare pe Windows, macOS și Linux, copii de siguranță, actualizare, dezinstalare, probleme frecvente |
-| [Ghid de utilizare](docs/GHID-UTILIZARE.md) | [User guide](docs/en/USER-GUIDE.md) | Personalul biroului notarial: adăugarea spețelor, căutarea, corectarea detaliilor, setări |
+| [Ghid de instalare](docs/INSTALARE.md) | [Installation guide](docs/en/INSTALLATION.md) | Persoana care instalează aplicația: cerințe, instalare pe Windows, macOS și Linux, arhiva pe NAS, copii de siguranță, actualizare, dezinstalare, probleme frecvente |
+| [Ghid de utilizare](docs/GHID-UTILIZARE.md) | [User guide](docs/en/USER-GUIDE.md) | Personalul biroului notarial: adăugarea spețelor, căutarea, corectarea detaliilor, folderul arhivei, setări |
 | [Documentație tehnică](docs/TEHNIC.md) | [Technical documentation](docs/en/TECHNICAL.md) | Dezvoltatori: arhitectură, configurare, rulare fără Docker, teste |
 | [Istoricul versiunilor](CHANGELOG.md) | [Changelog](CHANGELOG.md#english) | Ce s-a schimbat în fiecare versiune |
 | [Componente terțe](docs/LICENTE-TERTI.md) | [Third-party licenses](docs/en/THIRD-PARTY-LICENSES.md) | Bibliotecile, programele și modelele folosite, cu licențele lor |
