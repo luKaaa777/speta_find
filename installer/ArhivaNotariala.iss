@@ -58,6 +58,31 @@ WelcomeLabel2=Programul instalează [name] pe acest calculator.%n%nDacă este ne
 FinishedLabel=[name] a fost instalată.%n%nPorniți-o cu scurtătura [name] de pe Desktop. Prima pornire descarcă aplicația și modelul de limbaj (aproximativ 7 GB) și poate dura 15–30 de minute: nu închideți fereastra neagră care arată progresul.
 FinishedRestartLabel=Pentru a termina instalarea Docker Desktop, calculatorul trebuie repornit.%n%nDupă repornire, faceți dublu-clic pe scurtătura [name] de pe Desktop. Prima pornire descarcă aplicația și modelul de limbaj (aproximativ 7 GB) și poate dura 15–30 de minute.%n%nReporniți acum?
 
+; Messages added in Inno Setup 6.5+ that Romanian.isl (written for 6.1) does not have yet.
+ArchiveIncorrectPassword=Parola este greșită
+ArchiveIsCorrupted=Arhiva este deteriorată
+ArchiveUnsupportedFormat=Formatul arhivei nu este suportat
+ButtonStopExtraction=&Oprește dezarhivarea
+DownloadingLabel2=Se descarcă fișierele...
+ErrorDownloading=A apărut o eroare la descărcarea unui fișier:
+ErrorExtracting=A apărut o eroare la dezarhivare:
+ErrorExtractionAborted=Dezarhivarea a fost oprită
+ErrorExtractionFailed=Dezarhivarea a eșuat: %1
+ExtractingLabel=Se dezarhivează fișierele...
+RetryCancelCancel=Anulează
+RetryCancelRetry=&Încearcă din nou
+RetryCancelSelectAction=Alegeți o acțiune
+SourceVerificationFailed=Verificarea fișierului sursă a eșuat: %1
+StatusDownloadFiles=Se descarcă fișierele...
+StopExtraction=Sigur doriți să opriți dezarhivarea?
+VerificationFileHashIncorrect=Amprenta fișierului este greșită
+VerificationFileNameIncorrect=Numele fișierului este greșit
+VerificationFileSizeIncorrect=Mărimea fișierului este greșită
+VerificationFileTagIncorrect=Eticheta fișierului este greșită
+VerificationKeyNotFound=Fișierul de semnătură „%1” folosește o cheie necunoscută
+VerificationSignatureDoesntExist=Fișierul de semnătură „%1” nu există
+VerificationSignatureInvalid=Fișierul de semnătură „%1” nu este valid
+
 [Dirs]
 Name: "{app}"; Permissions: users-modify
 Name: "{app}\arhive"; Flags: uninsneveruninstall
