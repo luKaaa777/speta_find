@@ -240,8 +240,11 @@ def retry_document(doc_id: str) -> dict[str, Any]:
         )
     from .ingest.worker import notify_worker
 
+    # Read before waking the worker: the answer is the state this call set ("queued"),
+    # not whatever the worker has already moved it to.
+    queued = get_document(doc_id)
     notify_worker()
-    return get_document(doc_id)
+    return queued
 
 
 def delete_document(doc_id: str) -> None:
