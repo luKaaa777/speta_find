@@ -3,7 +3,8 @@
 # Installation guide: Arhiva Notarială
 
 This guide is for the person who installs and maintains the app on the notary office's
-computer. For day-to-day use, see the [User guide](USER-GUIDE.md).
+computer. For day-to-day use, see the [User guide](USER-GUIDE.md). A short, step-by-step version
+for the notary office: [Download and installation](DOWNLOAD.md).
 
 The app's interface and its scripts use Romanian names; this guide gives the English meaning
 in parentheses the first time each one appears.

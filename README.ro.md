@@ -82,6 +82,9 @@ pentru fiecare fișier nou. Detalii în [Ghidul de instalare](docs/INSTALARE.md#
 
 ## Instalare rapidă
 
+Pentru biroul notarial, pas cu pas și fără termeni tehnici:
+**[Ghid de descărcare și instalare](docs/DESCARCARE.md)**. Pe scurt:
+
 1. Instalați și porniți **Docker Desktop** (pe Linux: Docker Engine cu pluginul Compose).
 2. Descărcați această aplicație: butonul verde **Code → Download ZIP** (sau secțiunea
    **Releases**) și dezarhivați-o, de exemplu în `C:\ArhivaNotariala` sau `~/ArhivaNotariala`.
@@ -115,6 +118,7 @@ Aplicația pornește automat odată cu Docker. Faceți copii de siguranță regu
 
 | Română | English | Pentru cine |
 |---|---|---|
+| [Ghid de descărcare și instalare](docs/DESCARCARE.md) | [Download and installation](docs/en/DOWNLOAD.md) | Biroul notarial: instalarea pas cu pas, fără cunoștințe tehnice |
 | [Ghid de instalare](docs/INSTALARE.md) | [Installation guide](docs/en/INSTALLATION.md) | Persoana care instalează aplicația: cerințe, instalare pe Windows, macOS și Linux, arhiva pe NAS, copii de siguranță, actualizare, dezinstalare, probleme frecvente |
 | [Ghid de utilizare](docs/GHID-UTILIZARE.md) | [User guide](docs/en/USER-GUIDE.md) | Personalul biroului notarial: adăugarea spețelor, căutarea, corectarea detaliilor, folderul arhivei, setări |
 | [Documentație tehnică](docs/TEHNIC.md) | [Technical documentation](docs/en/TECHNICAL.md) | Dezvoltatori: arhitectură, configurare, rulare fără Docker, teste |

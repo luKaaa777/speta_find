@@ -4,7 +4,8 @@
 
 Acest ghid este pentru persoana care instalează și întreține aplicația pe calculatorul
 biroului notarial. Pentru folosirea de zi cu zi a aplicației, vedeți
-[Ghidul de utilizare](GHID-UTILIZARE.md).
+[Ghidul de utilizare](GHID-UTILIZARE.md). O variantă scurtă, pas cu pas, pentru biroul notarial:
+[Ghid de descărcare și instalare](DESCARCARE.md).
 
 ## Cuprins
 

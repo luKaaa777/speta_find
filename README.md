@@ -100,6 +100,9 @@ file. See [Performance](docs/en/INSTALLATION.md#7-performance).
 
 ## Quick start
 
+For the notary office, step by step and without technical terms:
+**[Download and installation guide](docs/en/DOWNLOAD.md)**. In short:
+
 1. Install and start **Docker Desktop** (on Linux: Docker Engine with the Compose plugin).
 2. Download this repository (**Code → Download ZIP**, or **Releases**) and unzip it, for
    example to `C:\ArhivaNotariala` or `~/ArhivaNotariala`.
@@ -134,6 +137,7 @@ computer as well.
 
 | English | Română | For |
 |---|---|---|
+| [Download and installation](docs/en/DOWNLOAD.md) | [Ghid de descărcare și instalare](docs/DESCARCARE.md) | The notary office: step-by-step installation, no technical knowledge needed |
 | [Installation guide](docs/en/INSTALLATION.md) | [Ghid de instalare](docs/INSTALARE.md) | Whoever installs and maintains the app |
 | [User guide](docs/en/USER-GUIDE.md) | [Ghid de utilizare](docs/GHID-UTILIZARE.md) | Notary office staff |
 | [Technical documentation](docs/en/TECHNICAL.md) | [Documentație tehnică](docs/TEHNIC.md) | Developers |
