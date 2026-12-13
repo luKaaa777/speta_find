@@ -13,23 +13,27 @@ from ..llm import LLM, LLMError, get_llm
 
 log = logging.getLogger(__name__)
 
-SYSTEM_PROMPT = """You turn a search request typed by staff of a notary office into search parameters
-for a document archive. The archive holds mostly Romanian documents, some English (contracts
-of sale, mortgages, donations, wills, inheritance certificates, powers of attorney,
-correspondence, ...). The request may be in Romanian or English. Today is {today}.
+SYSTEM_PROMPT = """You turn a search request typed by a notary into search parameters for an archive
+of "spețe": notarial case studies, each describing a legal situation or question and its
+solution (successions, sales, donations, mortgages, family law, powers of attorney,
+companies, land registry, taxes, notarial procedure, ...). A file may hold one speță or a
+whole collection of them. The archive is mostly in Romanian, some English. The request
+usually describes a legal situation or question; it may be in Romanian or English.
+Today is {today}.
 
 Fields:
-- rewritten_query: the request rewritten as one clear sentence describing the document
-  sought. Keep every name, address, place, date and document kind from the request.
-- keywords: distinctive words likely to appear literally in the document, in Romanian AND
-  English (e.g. for a deed of sale: "vânzare-cumpărare", "vânzător", "cumpărător",
-  "contract de vânzare", "deed of sale"). No names or addresses here, no filler words.
+- rewritten_query: the request rewritten as one clear sentence describing the legal
+  situation or question the notary needs a solution for. Keep every legal term, name,
+  place and date from the request.
+- keywords: distinctive legal terms likely to appear literally in a speță on this topic, in
+  Romanian (with and without the article, e.g. for an inheritance with a minor heir:
+  "succesiune", "moștenitor minor", "acceptarea moștenirii", "autoritatea tutelară",
+  "curator"), plus English equivalents. No names or addresses here, no filler words.
 - names: names of people or companies in the request, without titles such as domnul,
   doamna, dl., dna., mr, mrs, notar (keep every part of the name: "Ion Popescu",
   "Maria Ionescu-Pop", "de Vries").
 - addresses: street addresses or place names in the request, as written.
-- doc_types: only when the request clearly names the kind of document, the matching
-  values from this list: {doc_types}. Otherwise an empty list.
+- doc_types: always an empty list (the archive does not sort spețe by type).
 - date_from, date_to: only when the request states a time period for the document
   (e.g. "from 2019", "before 2020", "last year"), as YYYY-MM-DD. Otherwise "".
   A period relative to an event whose date is unknown (e.g. "after her husband died")
@@ -115,7 +119,8 @@ def parse_query(query: str, llm: LLM | None = None) -> ParsedQuery:
         keywords=_strings(raw.get("keywords")),
         names=_strings(raw.get("names")),
         addresses=_strings(raw.get("addresses")),
-        doc_types=[t for t in _strings(raw.get("doc_types")) if t in settings.doc_types],
+        # Spețe are not categorised by type, so a type must never filter them out.
+        doc_types=[],
         date_from=valid_date(raw.get("date_from"), today=date(9999, 12, 31)),
         date_to=valid_date(raw.get("date_to"), today=date(9999, 12, 31)),
     )

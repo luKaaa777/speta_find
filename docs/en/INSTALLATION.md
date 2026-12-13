@@ -41,10 +41,10 @@ Two components run on the computer:
 | Component | Role |
 |---|---|
 | `app` | The application itself: interface, archive, search |
-| `ollama` | The local language model (`gemma3:4b`), which reads documents and checks search results |
+| `ollama` | The local language model (`gemma3:4b`), which reads the spețe and checks search results |
 
 The data (database and files) is kept in a **Docker volume** named `arhiva-notariala_date`,
-separate from the app folder, so updates and reinstalls never touch the documents.
+separate from the app folder, so updates and reinstalls never touch the spețe.
 
 ### Requirements
 
@@ -53,7 +53,7 @@ separate from the app folder, so updates and reinstalls never touch the document
 | Operating system | Windows 10 (version 22H2) or Windows 11, 64-bit; macOS (one of the last three versions); Linux (Ubuntu 22.04+, Debian 12+) | Windows 11 |
 | Processor | 64-bit, with virtualisation enabled | from the last 5 years |
 | Memory (RAM) | 8 GB | 16 GB |
-| Free disk space | 25 GB + the space taken by documents | 50 GB or more, on an SSD |
+| Free disk space | 25 GB + the space taken by the spețe | 50 GB or more, on an SSD |
 | Internet | for installation (8–10 GB download) and updates | |
 
 Once installed, the app works **without internet**.
@@ -194,10 +194,11 @@ where it stopped and deletes no data.
    computer) must be selected, with `gemma3:4b` marked *descărcat* (downloaded). Click
    **Testează** (Test): within a minute, *Modelul a răspuns corect.* (the model answered
    correctly) must appear.
-3. In **Adăugare fișiere** (Add files), add a sample document (for example a PDF contract). Wait
-   for the status **Gata** (Ready) and check the title, type and date filled in automatically.
-4. In **Căutare** (Search), describe the document in a few words and click **Caută** (Search).
-   It must appear under *Rezultate potrivite* (Matches) and open on the right.
+3. In **Adăugare fișiere** (Add files), add a sample speță (a PDF or Word file). Wait for the
+   status **Gata** (Ready) and check the title and date filled in automatically.
+4. In **Căutare** (Search), describe the situation in the speță in a few words and click
+   **Caută** (Search). It must appear under *Rezultate potrivite* (Matches) and open on the
+   right.
 5. At the bottom of **Setări** (Settings), the installed version is shown (for example
    *versiunea 1.0.0*).
 
@@ -226,7 +227,7 @@ Stopping does not affect the data.
 
 Speed depends on the language model and the graphics card:
 
-| Setup | One new document | One search |
+| Setup | One new file | One search |
 |---|---|---|
 | Local model, laptop without a dedicated graphics card | 30 s – 2 min | 30 s – 2 min |
 | Local model, Linux with the Intel/AMD graphics chip enabled (Vulkan) | about 25 s | 25–75 s |
@@ -235,7 +236,7 @@ Speed depends on the language model and the graphics card:
 | No language model | a few seconds | under a second |
 
 The Linux figures were measured on an Intel i7-1265U laptop with 16 GB of RAM. Scanned
-documents take longer because of text recognition.
+files and large collections take longer.
 
 ### NVIDIA graphics card (Windows and Linux)
 
@@ -285,7 +286,7 @@ point the app at it:
 | `scripts\windows\backup.bat` | `bash scripts/linux-macos/backup.sh` |
 
 The script stops the app for a few seconds, copies the **whole archive** (database, every
-document, settings) into one file and starts the app again. The copy appears in the app's
+file, settings) into one file and starts the app again. The copy appears in the app's
 `backups` folder, named with the date and time, for example
 `backups/arhiva-2026-12-12_18-30.tar.gz`.
 
@@ -294,7 +295,7 @@ Recommendations:
 - Back up **at least weekly**, and before any work on the computer.
 - Keep copies **off the computer** too: an external drive or encrypted storage. A failed disk
   or a stolen computer must not mean losing the archive.
-- Backups contain client documents and, if an online model is configured, its API key. Treat
+- Backups contain every speță in the archive and, if an online model is configured, its API key. Treat
   them as confidentially as the originals.
 - Now and then, check that a backup can be restored (for example on another computer).
 
@@ -330,7 +331,7 @@ folder and run `restaurare` (restore).
    |---|---|
    | `scripts\windows\actualizeaza.bat` | `bash scripts/linux-macos/actualizeaza.sh` |
 
-The script first makes a **backup**, then rebuilds and restarts the app. Documents and
+The script first makes a **backup**, then rebuilds and restarts the app. The spețe and
 settings are kept. The new version is shown at the bottom of **Setări** (Settings). What
 changed in each version: [CHANGELOG.md](../../CHANGELOG.md).
 
@@ -357,9 +358,9 @@ docker compose exec -u 0 app rm -rf /app/data/import
 
 The command walks every subfolder, adds each PDF, DOCX, JPG and PNG, skips duplicates and
 prints how many files were added, how many were already in the archive and which could not be
-read (with the reason). The last command deletes the temporary copy; the documents stay in the
-archive. With the local model, processing takes about 30 seconds per document, so leave the
-computer on overnight for thousands of documents.
+read (with the reason). The last command deletes the temporary copy; the files stay in the
+archive. With the local model, processing takes about 30 seconds per file, so leave the
+computer on overnight for thousands of files.
 
 ---
 
@@ -372,7 +373,6 @@ changing `.env`, run `porneste` (start), or `docker compose up -d`.
 | Option | When to change it |
 |---|---|
 | `PORT` | Port 8000 is used by another program. Example: `PORT=8080`; the app then opens at `http://127.0.0.1:8080` (run `instaleaza` again to update the shortcut) |
-| `DOC_TYPES` | The list of document types (only with a developer, since the displayed names are in `app/static/strings.js`) |
 | `LOG_QUERIES` | `false` to keep no search history |
 
 **Guaranteed offline.** With the local model, the app needs no internet after installation.
@@ -393,7 +393,7 @@ network would expose the archive to everyone on it.
 docker compose down
 ```
 
-**Remove everything, including all documents.** Make a backup first! This cannot be undone:
+**Remove everything, including all spețe.** Make a backup first! This cannot be undone:
 
 ```bash
 docker compose down --volumes --rmi all
@@ -446,13 +446,13 @@ Usually Docker has too little memory. Increase it (section 2) or choose the smal
 See [Performance](#7-performance). On a computer without a graphics card, a minute per search
 is normal for the local model.
 
-**A document has the status “Eșuat”** (Failed)
-The reason is shown under the document (for example a password-protected PDF or a damaged
+**A file has the status “Eșuat”** (Failed)
+The reason is shown under the file (for example a password-protected PDF or a damaged
 file). Once fixed, click **Reîncearcă** (Retry) or add the file again.
 
 **The disk is full**
 Docker keeps old versions of the app after updates. Free space with `docker image prune`
-(documents are not affected).
+(the spețe are not affected).
 
 ### The application log
 
@@ -462,7 +462,7 @@ For diagnosis, in a terminal opened in the app folder:
 docker compose logs --tail 200 app
 ```
 
-The log contains no file names or document content (only internal identifiers), so it can be
+The log contains no file names or content of the spețe (only internal identifiers), so it can be
 sent for support.
 
 ---
@@ -480,4 +480,4 @@ Run them all from a terminal opened in the app folder.
 | `docker compose exec ollama ollama list` | The downloaded local models |
 | `docker compose exec ollama ollama pull gemma3:4b` | Downloads a local model |
 | `docker volume ls` | The data volumes (`arhiva-notariala_date`, `arhiva-notariala_modele`) |
-| `curl http://127.0.0.1:8000/api/health` | App status: version, number of documents |
+| `curl http://127.0.0.1:8000/api/health` | App status: version, number of files |

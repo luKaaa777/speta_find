@@ -4,9 +4,8 @@ const S = window.STRINGS;
 const $ = (sel) => document.querySelector(sel);
 
 const state = {
-  docTypes: [],
   activeTab: "search",
-  docs: { page: 1, pageSize: 50, sort: "document_date", order: "desc", status: "", docType: "" },
+  docs: { page: 1, pageSize: 50, sort: "document_date", order: "desc", status: "" },
   docsTimer: null,
   uploads: [], // {key, name, status, id?, doc?, message?, existingId?}
 };
@@ -57,11 +56,6 @@ function countDocuments(n) {
   return n >= 20 && (rest === 0 || rest >= 20) ? t("search.documentManyDe", { n }) : t("search.documentMany", { n });
 }
 
-function typeLabel(type) {
-  if (!type) return "–";
-  return S.types[type] || type.replaceAll("_", " ");
-}
-
 function show(node, visible) {
   node.hidden = !visible;
 }
@@ -91,14 +85,6 @@ async function api(method, path, body) {
   return data;
 }
 
-function typeOptions(select, selected, includeAll) {
-  select.replaceChildren();
-  if (includeAll) select.append(el("option", { value: "", text: S.docs.allTypes }));
-  for (const type of state.docTypes) {
-    select.append(el("option", { value: type, text: typeLabel(type), selected: type === selected }));
-  }
-}
-
 // ---------------------------------------------------------------------------
 // Start
 
@@ -110,10 +96,8 @@ function showStartError(message) {
 
 async function startApp() {
   const info = await api("GET", "/api/session");
-  state.docTypes = info.doc_types;
   $("#app-version").textContent = t("settings.version", { version: info.version });
   $("#add-limits").textContent = S.add.limits;
-  typeOptions($("#filter-type"), "", true);
   const status = $("#filter-status");
   status.replaceChildren(el("option", { value: "", text: S.docs.allStatuses }));
   for (const s of ["ready", "queued", "processing", "failed"]) status.append(el("option", { value: s, text: S.status[s] }));
@@ -153,7 +137,6 @@ let editTarget = null;
 function openEditDialog(doc, onSaved) {
   editTarget = { doc, onSaved };
   $("#edit-title").value = doc.title || "";
-  typeOptions($("#edit-type"), doc.doc_type || "other", false);
   $("#edit-date").value = doc.document_date || "";
   showError($("#edit-error"), "");
   $("#edit-dialog").showModal();
@@ -164,7 +147,7 @@ $("#edit-cancel").addEventListener("click", () => $("#edit-dialog").close());
 $("#edit-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!editTarget) return;
-  const changes = { title: $("#edit-title").value, doc_type: $("#edit-type").value };
+  const changes = { title: $("#edit-title").value };
   const date = $("#edit-date").value;
   if (date !== (editTarget.doc.document_date || "")) changes.document_date = date || null;
   try {
@@ -179,14 +162,12 @@ $("#edit-form").addEventListener("submit", async (e) => {
 // Inline editor (used in the Add files list and the All documents table)
 function inlineEditor(doc, onSaved, onCancel) {
   const title = el("input", { value: doc.title || "", "aria-label": S.edit.title, class: "grow" });
-  const type = el("select", { "aria-label": S.edit.type });
-  typeOptions(type, doc.doc_type || "other", false);
   const date = el("input", { type: "date", value: doc.document_date || "", "aria-label": S.edit.date });
   const error = el("span", { class: "error", hidden: true });
   const save = el("button", { class: "primary small", type: "button", text: S.docs.save });
   const cancel = el("button", { class: "small", type: "button", text: S.docs.cancel, onclick: onCancel });
   save.addEventListener("click", async () => {
-    const changes = { title: title.value, doc_type: type.value };
+    const changes = { title: title.value };
     if (date.value !== (doc.document_date || "")) changes.document_date = date.value || null;
     save.disabled = true;
     try {
@@ -196,7 +177,7 @@ function inlineEditor(doc, onSaved, onCancel) {
       save.disabled = false;
     }
   });
-  return { title, type, date, save, cancel, error };
+  return { title, date, save, cancel, error };
 }
 
 // ---------------------------------------------------------------------------
@@ -231,7 +212,6 @@ function resultCard(item, related) {
     "div",
     { class: "meta" },
     el("span", { text: fmtDate(item.document_date) }),
-    el("span", { class: "tag", text: typeLabel(item.doc_type) }),
     el("span", { text: t("search.page", { n: item.page }) })
   );
   const titleNode = el("h3", { text: item.title });
@@ -254,7 +234,6 @@ function resultCard(item, related) {
           e.stopPropagation();
           openEditDialog({ ...item, id: item.document_id }, (doc) => {
             item.title = doc.title;
-            item.doc_type = doc.doc_type;
             item.document_date = doc.document_date;
             card.replaceWith(resultCard(item, related));
           });
@@ -419,14 +398,13 @@ function uploadRow(u) {
           renderUploads();
         }
       );
-      li.append(el("div", { class: "inline-edit" }, ed.title, ed.type, ed.date, ed.save, ed.cancel, ed.error));
+      li.append(el("div", { class: "inline-edit" }, ed.title, ed.date, ed.save, ed.cancel, ed.error));
     } else {
       li.append(
         el(
           "div",
           { class: "upload-meta" },
           el("strong", { text: u.doc.title }),
-          el("span", { class: "tag", text: typeLabel(u.doc.doc_type) }),
           el("span", { text: fmtDate(u.doc.document_date), title: S.docs.dateFrom[u.doc.date_source] || "" }),
           el("button", { class: "link", type: "button", text: S.add.edit, onclick: () => { u.editing = true; renderUploads(); } }),
           el("a", { href: u.doc.view_url, target: "_blank", rel: "noopener", text: S.docs.open })
@@ -600,7 +578,6 @@ async function loadDocs() {
   const d = state.docs;
   const params = new URLSearchParams({ page: d.page, page_size: d.pageSize, sort: d.sort, order: d.order });
   if (d.status) params.set("status", d.status);
-  if (d.docType) params.set("doc_type", d.docType);
   try {
     const data = await api("GET", `/api/documents?${params}`);
     showError($("#docs-error"), "");
@@ -640,7 +617,6 @@ function docRow(doc) {
   );
   tr.append(
     titleCell,
-    el("td", { text: typeLabel(doc.doc_type) }),
     el("td", { text: fmtDate(doc.document_date), title: S.docs.dateFrom[doc.date_source] || "" }),
     el("td", { text: fmtDate(doc.uploaded_at) }),
     el("td", {}, el("span", { class: `badge ${doc.status}`, text: S.status[doc.status] || doc.status })),
@@ -717,7 +693,6 @@ document.querySelectorAll("th[data-sort]").forEach((th) =>
   })
 );
 $("#filter-status").addEventListener("change", (e) => { state.docs.status = e.target.value; state.docs.page = 1; loadDocs(); });
-$("#filter-type").addEventListener("change", (e) => { state.docs.docType = e.target.value; state.docs.page = 1; loadDocs(); });
 $("#docs-prev").addEventListener("click", () => { state.docs.page -= 1; loadDocs(); });
 $("#docs-next").addEventListener("click", () => { state.docs.page += 1; loadDocs(); });
 

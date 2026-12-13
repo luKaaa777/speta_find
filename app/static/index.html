@@ -82,7 +82,6 @@
     <section id="tab-all" class="tab" hidden>
       <div class="filters">
         <select id="filter-status"></select>
-        <select id="filter-type"></select>
         <span id="docs-range" class="muted"></span>
         <button id="docs-prev" class="link" data-i18n="docs.prev"></button>
         <button id="docs-next" class="link" data-i18n="docs.next"></button>
@@ -92,7 +91,6 @@
         <thead>
           <tr>
             <th data-sort="title" data-i18n="docs.title"></th>
-            <th data-sort="doc_type" data-i18n="docs.type"></th>
             <th data-sort="document_date" data-i18n="docs.date"></th>
             <th data-sort="uploaded_at" data-i18n="docs.uploaded"></th>
             <th data-sort="status" data-i18n="docs.status"></th>
@@ -173,8 +171,6 @@
       <h2 data-i18n="edit.heading"></h2>
       <label for="edit-title" data-i18n="edit.title"></label>
       <input id="edit-title" required>
-      <label for="edit-type" data-i18n="edit.type"></label>
-      <select id="edit-type"></select>
       <label for="edit-date" data-i18n="edit.date"></label>
       <input id="edit-date" type="date">
       <p id="edit-error" class="error" hidden></p>

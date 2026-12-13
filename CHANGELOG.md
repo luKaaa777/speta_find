@@ -10,18 +10,20 @@ versiunilor urmează [Semantic Versioning](https://semver.org/lang/ro/).
 Prima versiune.
 
 ### Arhivă
-- Adăugarea documentelor PDF, Word (.docx), JPG și PNG, oricâte odată, de orice mărime.
-- Recunoașterea textului din documente scanate și fotografii (OCR în limba română).
-- Completarea automată a titlului, tipului și datei fiecărui document, inclusiv din formule
-  notariale ca „anul 2024, luna martie, ziua 18”.
+- Arhivă de spețe notariale: adăugarea fișierelor PDF, Word (.docx), JPG și PNG, oricâte odată,
+  de orice mărime, fiecare cu o singură speță sau cu o culegere.
+- Recunoașterea textului din scanări și fotografii (OCR în limba română).
+- Completarea automată a titlului (problema juridică a speței) și a datei, inclusiv din formule
+  notariale ca „anul 2024, luna martie, ziua 18”. Spețele nu trebuie împărțite pe categorii.
 - Fișiere duplicate: alegere între *Păstrează ambele*, *Înlocuiește existentul* și *Renunță*.
-- Lista tuturor documentelor, cu ordonare, filtrare, editare, reprocesare și ștergere.
+- Lista tuturor spețelor, cu ordonare, filtrare după stare, editare, reprocesare și ștergere.
 
 ### Căutare
-- Căutare în limbaj natural, după cuvinte și după sens, cu verificarea rezultatelor de către
-  un model de limbaj și o explicație scurtă, în limba română, pentru fiecare rezultat.
-- Rezultatele sunt ordonate de la cel mai nou document; cel mai nou se deschide la pagina
-  potrivită.
+- Căutare după descrierea situației juridice, după cuvinte și după sens, cu verificarea
+  rezultatelor de către un model de limbaj și o explicație scurtă, în limba română, pentru
+  fiecare rezultat.
+- Spețele confirmate sunt ordonate de la cea mai nouă, cu cele posibil relevante dedesubt; cea
+  mai nouă se deschide la pagina potrivită (la o culegere, pagina speței care răspunde).
 - Alegerea modelului pentru fiecare căutare.
 
 ### Modele de limbaj
@@ -49,17 +51,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 First release.
 
 #### Archive
-- Add PDF, Word (.docx), JPG and PNG documents, any number at once, of any size.
-- Text recognition for scanned documents and photos (Romanian OCR).
-- Automatic title, type and date for every document, including notarial formulas such as
-  “anul 2024, luna martie, ziua 18”.
+- An archive of notarial *spețe* (case studies): add PDF, Word (.docx), JPG and PNG files, any
+  number at once, of any size, each holding one speță or a collection.
+- Text recognition for scans and photos (Romanian OCR).
+- Automatic title (the legal problem of the speță) and date, including notarial formulas such as
+  “anul 2024, luna martie, ziua 18”. Spețe need no categories.
 - Duplicate files: choose between *Keep both*, *Replace existing* and *Discard*.
-- List of all documents, with sorting, filtering, editing, reprocessing and deletion.
+- List of all spețe, with sorting, filtering by status, editing, reprocessing and deletion.
 
 #### Search
-- Natural-language search by keywords and by meaning, with every result checked by a language
-  model and a short explanation, in Romanian, for each one.
-- Results are ordered newest first; the newest opens at the page that matched.
+- Search by describing the legal situation, by keywords and by meaning, with every result
+  checked by a language model and a short explanation, in Romanian, for each one.
+- Confirmed spețe are ordered newest first, with possibly related ones below; the newest opens
+  at the page that matched (for a collection, the page of the speță that answers).
 - Model choice for each search.
 
 #### Language models

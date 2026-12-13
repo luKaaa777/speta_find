@@ -2,13 +2,14 @@
 
 # Arhiva Notarială
 
-**A private document archive with natural-language search, built for Romanian notary offices.**
-Staff add contracts, wills, powers of attorney and any other deed, then find them again by
-describing what they need in their own words: *„contractul de vânzare al apartamentului
-Popescu din Cluj”* (“the sale contract for the Popescu apartment in Cluj”). The right document
-opens straight away, at the right page.
+**A private archive of *spețe* with natural-language search, built for Romanian notary offices.**
+In Romanian notarial practice a *speță* is a case study: a legal situation or question together
+with its solution. Notaries keep them, singly or in whole collections, to see how a similar
+problem was solved before. With Arhiva Notarială they describe the situation in their own
+words, for example *„acceptarea succesiunii de către un moștenitor minor”* (“acceptance of an
+inheritance by a minor heir”), and the matching speță opens straight away, at the right page.
 
-Everything runs on the office's own computer. Documents never leave it.
+Everything runs on the office's own computer. Files never leave it.
 
 ![Searching in Arhiva Notarială: the match opens on the right at the page that matched](docs/imagini/cautare.png)
 
@@ -19,32 +20,36 @@ Everything runs on the office's own computer. Documents never leave it.
 
 ## Features
 
-- **Natural-language search.** Requests are matched by keywords and by meaning; a language
-  model then checks every candidate and explains in one sentence why it matches.
-- **Automatic details.** Each new file is read and its **title, deed type and date** are
-  filled in, including notarial date formulas such as *„anul 2024, luna martie, ziua 18”*
-  (“the year 2024, the month of March, the 18th day”). Details can be corrected at any time.
-- **Scans and photos.** Text in scanned documents and phone photos is recognised (Romanian
+- **Search by legal situation.** Requests are matched by keywords and by meaning, so a speță
+  is found even when it uses different words; a language model then checks every candidate
+  and explains in one sentence why it deals with the same problem.
+- **Single spețe or whole collections.** A file may hold one speță or a collection of many;
+  for a collection, the result opens at the page of the speță that answers.
+- **Automatic details.** Each new file is read and given a **title** that names the legal
+  problem and a **date**, including notarial date formulas such as *„anul 2024, luna martie,
+  ziua 18”* (“the year 2024, the month of March, the 18th day”). Both can be corrected at any
+  time. Spețe are not sorted into categories: the search finds them by content.
+- **Scans and photos.** Text in scanned pages and phone photos is recognised (Romanian
   OCR), so they are searchable too.
 - **PDF, Word, JPG and PNG**, any number of files at once, of any size. Word files and images
   can be viewed directly in the app.
 - **Duplicate handling:** when a file is already in the archive, staff choose *Keep both*,
   *Replace existing* or *Discard*.
-- **Newest first:** results are ordered by the date written in the document, with a built-in
-  viewer and a download of the original.
+- **Newest first:** confirmed matches come first, ordered by date from newest to oldest, with
+  possibly related spețe below; a built-in viewer and a download of the original.
 - **Romanian interface** with light and dark mode.
 
 ## Privacy
 
 Arhiva Notarială was designed around professional secrecy:
 
-- Documents, the database and the search index stay **on this computer only**.
+- Spețe, the database and the search index stay **on this computer only**.
 - With the **local model** (the default), nothing leaves the computer, and after installation
   the app works **without an internet connection**.
 - The app can be opened **only from the computer it is installed on**. Other computers on the
   network, and web pages open in the browser, cannot reach it.
-- An **online model** (Gemini, Claude, OpenAI, …) can be chosen for speed. Parts of documents
-  are then sent to that service, and the app shows a clear warning first.
+- An **online model** (Gemini, Claude, OpenAI, …) can be chosen for speed. Parts of the spețe
+  and of the request are then sent to that service, and the app shows a clear warning first.
 
 ## Technical overview
 
@@ -58,15 +63,15 @@ Arhiva Notarială was designed around professional secrecy:
 | Frontend | Plain HTML, CSS and JavaScript (no build step), all text in one strings file, light/dark theme |
 | Security | No login by design; access restricted to this computer with Host-header (DNS-rebinding) and Origin / Sec-Fetch-Site (cross-site request) checks, strict CSP |
 | Packaging | Docker Compose (app + Ollama), install / backup / restore / update scripts for Windows, macOS and Linux |
-| Quality | 90+ automated tests (fake embedder and LLM, run offline in seconds) and a retrieval/answer evaluation on invented Romanian, English and Dutch deeds |
+| Quality | 90+ automated tests (fake embedder and LLM, run offline in seconds) and a retrieval/answer evaluation on invented Romanian, English and Dutch documents |
 
 More in the [technical documentation](docs/en/TECHNICAL.md).
 
 ## Screenshots
 
-| Adding files | All documents |
+| Adding files | All spețe |
 |---|---|
-| ![Adding files, with the choices for a duplicate](docs/imagini/adaugare-fisiere.png) | ![The document list, with title, type and date filled in automatically](docs/imagini/toate-documentele.png) |
+| ![Adding files, with the choices for a duplicate](docs/imagini/adaugare-fisiere.png) | ![The list of spețe, with title and date filled in automatically](docs/imagini/toate-documentele.png) |
 | **Settings** | **Dark mode** |
 | ![Settings: choosing the language model](docs/imagini/setari.png) | ![Search in dark mode](docs/imagini/cautare-mod-intunecat.png) |
 
@@ -76,13 +81,13 @@ More in the [technical documentation](docs/en/TECHNICAL.md).
 |---|---|---|
 | Operating system | Windows 10/11 (64-bit), macOS or Linux | Windows 11, a recent macOS, Ubuntu 22.04+ |
 | Memory (RAM) | 8 GB | 16 GB |
-| Free disk space | 25 GB + the documents | 50 GB or more |
+| Free disk space | 25 GB + the archive's files | 50 GB or more |
 | Graphics card | not required | NVIDIA: searches in a few seconds |
 | Software | [Docker Desktop](https://www.docker.com/products/docker-desktop/) (Windows, macOS) or Docker Engine (Linux) | |
 | Internet | only for installation and updates | |
 
 Without a graphics card, the local model needs about a minute per search and per new
-document. See [Performance](docs/en/INSTALLATION.md#7-performance).
+file. See [Performance](docs/en/INSTALLATION.md#7-performance).
 
 ## Quick start
 

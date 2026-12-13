@@ -5,6 +5,10 @@
 Pentru dezvoltatori și pentru instalări speciale. Instalarea obișnuită este descrisă în
 [Ghidul de instalare](INSTALARE.md).
 
+Arhiva păstrează **spețe**: cazuri practice notariale, fiecare cu o situație sau o întrebare
+juridică și soluția ei. Un fișier poate conține o singură speță sau o culegere. În cod și în
+interfața HTTP, fiecare fișier este un „document” (`documents`).
+
 ## Cuprins
 
 1. [Arhitectură](#1-arhitectură)
@@ -82,9 +86,10 @@ Fiecare fișier este:
    într-o pagină PDF cu PyMuPDF);
 3. citit pagină cu pagină cu PyMuPDF; dacă vreo pagină are sub 25 de caractere, se rulează
    `ocrmypdf --skip-text -l ron+eng` și textul se extrage din nou;
-4. trimis modelului de limbaj (primele 2 pagini și sfârșitul ultimei pagini, unde încheierea de
-   autentificare a unui act notarial conține data) pentru titlu, tip, dată, părți, adrese și
-   numere de referință;
+4. trimis modelului de limbaj (primele 2 pagini și sfârșitul ultimei pagini, unde apare adesea
+   data) pentru titlu (problema juridică a speței sau titlul culegerii), dată, părți, adrese și
+   numere de referință. Câmpul `doc_type` este încă extras și păstrat, dar nu mai este afișat
+   și nu mai este folosit la căutare;
 5. dacă nu s-a găsit o dată: căutare cu expresii regulate („anul 2024, luna martie, ziua 18”
    are prioritate; datele numerice se citesc zi-lună-an; luni în română, engleză și olandeză;
    datele nașterii, ale decesului și ale actelor de identitate sunt ignorate); altfel, data
@@ -99,14 +104,16 @@ cere verificarea detaliilor.
 
 ### Căutarea
 
-1. Modelul de limbaj transformă cererea în cuvinte cheie, nume, adrese, tipuri și interval de
-   date.
+1. Modelul de limbaj transformă descrierea situației juridice în cuvinte cheie (termeni
+   juridici în română și engleză), nume, adrese și interval de date. Tipul nu mai este folosit
+   (`doc_types` este întotdeauna gol), ca să nu fie excluse spețe.
 2. Se iau primele 50 de fragmente după FTS5 (BM25) și primele 50 după vectori, combinate prin
    *reciprocal rank fusion* și grupate pe document (cele mai bune 3 fragmente).
-3. Se aplică filtrele (tip, dată); dacă ar elimina toți candidații, sunt ignorate.
+3. Se aplică filtrul de dată; dacă ar elimina toți candidații, este ignorat.
 4. Primii 15 candidați (8, cu 2 fragmente mai scurte, pentru modelul local) sunt trimiși
-   modelului, care decide pentru fiecare *potrivit*, *posibil* sau *nu*, cu pagina și motivul
-   (în limba română).
+   modelului, care decide pentru fiecare *potrivit* (tratează aceeași problemă juridică),
+   *posibil* sau *nu*, cu pagina (la o culegere, pagina speței care răspunde) și motivul (în
+   limba română).
 5. Răspunsul este verificat: identificatori necunoscuți eliminați, pagini limitate la
    document; un răspuns invalid înseamnă „posibil” pentru toți.
 6. Potrivirile sunt ordonate de la cea mai nouă, iar cele posibile apar dedesubt. Fără model,
@@ -170,7 +177,7 @@ Setările se citesc din variabile de mediu sau din `.env` (vedeți `.env.example
 | `ONLINE_API_KEY` / `ONLINE_MODEL` | gol | Pentru modelul online |
 | `EMBEDDING_MODEL` | `intfloat/multilingual-e5-base` | Model sentence-transformers local |
 | `OCR_LANGS` | `ron+eng` | Limbile Tesseract |
-| `DOC_TYPES` | deed_of_sale, mortgage_deed, donation_contract, will, … | Tipurile permise; denumirile afișate sunt în `app/static/strings.js` |
+| `DOC_TYPES` | deed_of_sale, mortgage_deed, donation_contract, will, … | Tipurile pe care modelul le poate atribui; nu mai sunt afișate în interfață și nu filtrează căutarea |
 | `LOG_QUERIES` | `true` | Salvează căutările în `search_log` |
 
 Nu există limită pentru numărul sau mărimea fișierelor încărcate. Interfața le trimite în
@@ -229,8 +236,9 @@ Testele folosesc un model de indexare și un model de limbaj false, deci ruleaz�
 câteva secunde. Testele OCR sunt sărite dacă Tesseract nu este instalat. `run_eval` folosește
 modelul de indexare real și modelul de limbaj din variabilele de mediu și nu atinge arhiva reală.
 
-Documentele de test sunt **inventate**. Nu puneți niciodată documente reale ale clienților în
-`tests/`. `tests/eval_queries.json` asociază fiecărei cereri numele fișierelor așteptate;
+Documentele de test sunt **inventate**. Sunt acte notariale (contracte, testamente, procuri),
+din versiunea dinaintea trecerii la spețe; testele și evaluarea nu conțin încă spețe. Nu puneți
+niciodată documente reale sau spețe cu date personale în `tests/`. `tests/eval_queries.json` asociază fiecărei cereri numele fișierelor așteptate;
 cererile reale din `search_log` pot fi adăugate în timp.
 
 ## 10. Interfața HTTP
@@ -240,11 +248,11 @@ Toate rutele răspund doar cererilor locale (secțiunea 5).
 | Rută | Rol |
 |---|---|
 | `GET /api/health` | Starea: versiune, număr de documente și fragmente, furnizorul modelului |
-| `GET /api/session` | Tipurile de documente și versiunea, pentru interfață |
+| `GET /api/session` | Versiunea și tipurile de documente (interfața nu le mai folosește) |
 | `POST /api/documents` | Încărcare (multipart `files[]`; opțional `on_duplicate` = `refuse` / `keep` / `replace` și `replace_id`) |
 | `GET /api/documents` | Listă paginată (`status`, `doc_type`, `page`, `page_size`, `sort`, `order`) |
 | `GET /api/documents/{id}` | Un document |
-| `PATCH /api/documents/{id}` | Editare: `title`, `doc_type`, `document_date` |
+| `PATCH /api/documents/{id}` | Editare: `title`, `document_date` (și `doc_type`, nefolosit de interfață) |
 | `DELETE /api/documents/{id}` | Ștergere |
 | `POST /api/documents/{id}/retry` | Reprocesarea unui document eșuat |
 | `POST /api/search` | Căutare: `query`, opțional `model: {provider, model}` |
@@ -273,15 +281,19 @@ Clienții actualizează dezarhivând noua versiune peste cea veche și rulând `
   dedicată, cu `gemma3:4b` și Ollama pe procesorul grafic integrat (Vulkan): aproximativ 25 s
   pe document și 25–75 s pe căutare. Numai pe procesor este de câteva ori mai lent. Cu o placă
   NVIDIA sau cu un model online: câteva secunde.
-- **Model local mic, greșeli mici.** `gemma3:4b` a completat corect titlul, tipul și data
-  pentru toate cele 8 documente de test în română; motivele de la căutare pot conține uneori
-  mici greșeli de nume. `gemma3:12b` este mai precis, dacă memoria permite.
-- Modelul local verifică doar primii 8 candidați (online: 15), deci un document clasat pe
-  locurile 9–15 la regăsire nu este afișat.
+- **Model local mic, greșeli mici.** `gemma3:4b` a completat corect titlul și data pentru
+  toate cele 8 acte de test în română și pentru 6 spețe fictive (cu o mică greșeală de acord
+  într-un titlu); motivele de la căutare pot conține uneori mici greșeli.
+  `gemma3:12b` este mai precis, dacă memoria permite.
+- Modelul local verifică doar primii 8 candidați (online: 15), deci o speță clasată pe
+  locurile 9–15 la regăsire nu este afișată.
+- **Culegeri.** Rezultatele sunt pe fișier: o culegere apare o singură dată, la pagina speței
+  care se potrivește cel mai bine, chiar dacă mai multe spețe din ea sunt relevante. O culegere
+  are un singur titlu și o singură dată, folosită la ordonare.
 - `#page=N` funcționează în vizualizatoarele PDF din Chrome, Edge și Firefox; Safari îl poate
   ignora.
 - Căutarea vectorială este exhaustivă, în NumPy: potrivită până la aproximativ 50.000 de
-  fragmente (în jur de 5.000 de documente). Peste acest volum, ar trebui folosit sqlite-vec sau
+  fragmente (în jur de 5.000 de fișiere). Peste acest volum, ar trebui folosit sqlite-vec sau
   pgvector.
 - Datele numerice ca 03/04/2024 sunt citite zi-lună-an (3 aprilie).
 - Testat pe Linux x86-64. Imaginea Docker ar trebui să se construiască și pe Windows (WSL 2) și

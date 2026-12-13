@@ -5,6 +5,10 @@
 For developers and special installations. A normal installation is described in the
 [Installation guide](INSTALLATION.md).
 
+The archive holds **spețe**: Romanian notarial case studies, each a legal situation or question
+with its solution. A file may hold a single speță or a collection. In the code and the HTTP
+interface, each file is a “document” (`documents`).
+
 ## Contents
 
 1. [Architecture](#1-architecture)
@@ -82,9 +86,10 @@ Each file is:
    with PyMuPDF);
 3. read page by page with PyMuPDF; if any page has fewer than 25 characters,
    `ocrmypdf --skip-text -l ron+eng` runs and the text is extracted again;
-4. sent to the language model (the first 2 pages and the end of the last page, where the
-   notarial authentication clause of a Romanian deed states its date) for title, type, date,
-   parties, addresses and reference numbers;
+4. sent to the language model (the first 2 pages and the end of the last page, where the date
+   often appears) for the title (the legal problem of a speță, or the title of a collection),
+   date, parties, addresses and reference numbers. The `doc_type` field is still extracted and
+   stored, but it is no longer shown or used by search;
 5. if no date was found: regular expressions (“anul 2024, luna martie, ziua 18” first; numeric
    dates read day-first; Romanian, English and Dutch month names; birth, death and ID-card dates
    skipped); otherwise the upload date;
@@ -98,12 +103,15 @@ indexed, the title comes from the file name, the date from the regular expressio
 
 ### Searching
 
-1. The language model turns the request into keywords, names, addresses, types and a date range.
+1. The language model turns the description of the legal situation into keywords (legal terms
+   in Romanian and English), names, addresses and a date range. Type is no longer used
+   (`doc_types` is always empty), so no speță can be filtered out by it.
 2. The top 50 chunks by FTS5 (BM25) and the top 50 by vectors are merged with reciprocal rank
    fusion and grouped per document (best 3 chunks each).
-3. Filters (type, date) are applied; if they would remove every candidate, they are dropped.
+3. The date filter is applied; if it would remove every candidate, it is dropped.
 4. The top 15 candidates (8, with 2 shorter snippets each, for the local model) go to the model,
-   which decides *match*, *maybe* or *no* for each, with a page and a reason (in Romanian).
+   which decides *match* (deals with the same legal problem), *maybe* or *no* for each, with a
+   page (for a collection, the page of the speță that answers) and a reason (in Romanian).
 5. The answer is validated: unknown ids dropped, pages clamped to the document; an invalid answer
    means “maybe” for all.
 6. Matches are ordered newest first, with the maybes below. Without a model, the closest 10 are
@@ -163,7 +171,7 @@ Settings are read from environment variables or `.env` (see `.env.example`):
 | `ONLINE_API_KEY` / `ONLINE_MODEL` | empty | For the online model |
 | `EMBEDDING_MODEL` | `intfloat/multilingual-e5-base` | A local sentence-transformers model |
 | `OCR_LANGS` | `ron+eng` | Tesseract languages |
-| `DOC_TYPES` | deed_of_sale, mortgage_deed, donation_contract, will, … | Allowed types; their displayed names are in `app/static/strings.js` |
+| `DOC_TYPES` | deed_of_sale, mortgage_deed, donation_contract, will, … | Types the model may assign; no longer shown in the interface and never used to filter searches |
 | `LOG_QUERIES` | `true` | Store searches in `search_log` |
 
 There is no limit on the number or size of uploaded files. The interface sends them in groups
@@ -222,7 +230,9 @@ The OCR tests are skipped when Tesseract is not installed. `run_eval` uses the r
 model and the language model from the environment variables, and never touches the real
 archive.
 
-The test documents are **invented**. Never put real client documents in `tests/`.
+The test documents are **invented**. They are notarial deeds (contracts, wills, powers of
+attorney) from before the switch to spețe; the tests and the evaluation do not contain spețe yet.
+Never put real documents or spețe with personal data in `tests/`.
 `tests/eval_queries.json` maps each request to the expected file names; real requests from
 `search_log` can be added over time.
 
@@ -233,11 +243,11 @@ All routes answer local requests only (section 5).
 | Route | Purpose |
 |---|---|
 | `GET /api/health` | Status: version, number of documents and chunks, model provider |
-| `GET /api/session` | Document types and version, for the interface |
+| `GET /api/session` | Version and document types (no longer used by the interface) |
 | `POST /api/documents` | Upload (multipart `files[]`; optional `on_duplicate` = `refuse` / `keep` / `replace` and `replace_id`) |
 | `GET /api/documents` | Paginated list (`status`, `doc_type`, `page`, `page_size`, `sort`, `order`) |
 | `GET /api/documents/{id}` | One document |
-| `PATCH /api/documents/{id}` | Edit `title`, `doc_type`, `document_date` |
+| `PATCH /api/documents/{id}` | Edit `title`, `document_date` (and `doc_type`, unused by the interface) |
 | `DELETE /api/documents/{id}` | Delete |
 | `POST /api/documents/{id}/retry` | Reprocess a failed document |
 | `POST /api/search` | Search: `query`, optional `model: {provider, model}` |
@@ -266,14 +276,17 @@ Customers update by unzipping the new version over the old one and running `actu
   graphics card, with `gemma3:4b` and Ollama on the integrated graphics (Vulkan): about 25 s per
   document and 25–75 s per search. On the CPU alone it is several times slower. With an NVIDIA
   card or an online model: a few seconds.
-- **Small local model, small mistakes.** `gemma3:4b` filled in the title, type and date correctly
-  for all 8 Romanian test documents; its search reasons can occasionally misspell a name.
+- **Small local model, small mistakes.** `gemma3:4b` filled in the title and date correctly for
+  all 8 Romanian test deeds and 6 invented spețe (with one small grammar slip in a title); its search reasons can occasionally contain small mistakes.
   `gemma3:12b` is more accurate if memory allows.
-- The local model checks only the top 8 candidates (online: 15), so a document ranked 9–15 by
+- The local model checks only the top 8 candidates (online: 15), so a speță ranked 9–15 by
   retrieval is not shown.
+- **Collections.** Results are per file: a collection appears once, at the page of the speță
+  that fits best, even when several of its spețe are relevant. A collection has one title and
+  one date, which is used for ordering.
 - `#page=N` works in the PDF viewers of Chrome, Edge and Firefox; Safari may ignore it.
 - Vector search is exhaustive, in NumPy: fine up to about 50,000 chunks (roughly 5,000
-  documents). Beyond that, move to sqlite-vec or pgvector.
+  files). Beyond that, move to sqlite-vec or pgvector.
 - Numeric dates such as 03/04/2024 are read day-first (3 April).
 - Tested on Linux x86-64. The Docker image should also build on Windows (WSL 2) and on Apple
   Silicon Macs, but this has not been verified yet.

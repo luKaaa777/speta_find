@@ -39,11 +39,11 @@ Pe calculator rulează două componente:
 | Componentă | Rol |
 |---|---|
 | `app` | Aplicația propriu-zisă: interfața, arhiva, căutarea |
-| `ollama` | Modelul local de limbaj (`gemma3:4b`), care citește documentele și verifică rezultatele |
+| `ollama` | Modelul local de limbaj (`gemma3:4b`), care citește spețele și verifică rezultatele |
 
 Datele (baza de date și fișierele) sunt păstrate într-un **volum Docker** numit
 `arhiva-notariala_date`, separat de folderul aplicației. Astfel, actualizările și
-reinstalările nu ating documentele.
+reinstalările nu ating spețele.
 
 ### Cerințe
 
@@ -52,7 +52,7 @@ reinstalările nu ating documentele.
 | Sistem de operare | Windows 10 (versiunea 22H2) sau Windows 11, 64 de biți; macOS (una dintre ultimele trei versiuni); Linux (Ubuntu 22.04+, Debian 12+) | Windows 11 |
 | Procesor | 64 de biți, cu virtualizare activată | procesor din ultimii 5 ani |
 | Memorie (RAM) | 8 GB | 16 GB |
-| Spațiu liber pe disc | 25 GB + spațiul ocupat de documente | 50 GB sau mai mult, pe SSD |
+| Spațiu liber pe disc | 25 GB + spațiul ocupat de spețe | 50 GB sau mai mult, pe SSD |
 | Internet | la instalare (8–10 GB descărcați) și la actualizări | |
 
 După instalare, aplicația funcționează **fără internet**.
@@ -194,9 +194,9 @@ rămas și nu șterge date.
 2. Mergeți la **Setări**. Trebuie să fie selectat *Model local pe acest calculator*, cu modelul
    `gemma3:4b` marcat *descărcat*. Apăsați **Testează**: după cel mult un minut trebuie să
    apară *Modelul a răspuns corect.*
-3. În **Adăugare fișiere**, adăugați un document de probă (de exemplu un contract în PDF).
-   Așteptați starea **Gata** și verificați titlul, tipul și data completate automat.
-4. În **Căutare**, descrieți documentul în câteva cuvinte și apăsați **Caută**. Documentul
+3. În **Adăugare fișiere**, adăugați o speță de probă (un PDF sau un fișier Word).
+   Așteptați starea **Gata** și verificați titlul și data completate automat.
+4. În **Căutare**, descrieți situația din speță în câteva cuvinte și apăsați **Caută**. Speța
    trebuie să apară în *Rezultate potrivite* și să se deschidă în dreapta.
 5. În **Setări**, jos, este afișată versiunea instalată (de exemplu *versiunea 1.0.0*).
 
@@ -225,7 +225,7 @@ Oprirea nu afectează datele.
 
 Viteza depinde de modelul de limbaj ales și de placa video:
 
-| Configurație | Un document nou | O căutare |
+| Configurație | Un fișier nou | O căutare |
 |---|---|---|
 | Model local, laptop fără placă video dedicată | 30 s – 2 min | 30 s – 2 min |
 | Model local, Linux cu procesor grafic Intel/AMD activat (Vulkan) | aprox. 25 s | 25–75 s |
@@ -234,7 +234,7 @@ Viteza depinde de modelul de limbaj ales și de placa video:
 | Fără model de limbaj | câteva secunde | sub o secundă |
 
 Valorile pentru Linux au fost măsurate pe un laptop Intel i7-1265U cu 16 GB RAM.
-Documentele scanate durează mai mult, din cauza recunoașterii textului.
+Fișierele scanate și culegerile mari durează mai mult.
 
 ### Placă video NVIDIA (Windows și Linux)
 
@@ -284,7 +284,7 @@ vechi) sau `gemma3:12b` (mai precis; necesită 16 GB RAM și, practic, o placă 
 | `scripts\windows\backup.bat` | `bash scripts/linux-macos/backup.sh` |
 
 Scriptul oprește aplicația câteva secunde, copiază **întreaga arhivă** (baza de date, toate
-documentele, setările) într-un singur fișier și repornește aplicația. Copia apare în folderul
+spețele, setările) într-un singur fișier și repornește aplicația. Copia apare în folderul
 `backups` al aplicației, cu data și ora în nume, de exemplu
 `backups/arhiva-2026-12-12_18-30.tar.gz`.
 
@@ -293,7 +293,7 @@ Recomandări:
 - Faceți o copie **cel puțin săptămânal** și înainte de orice intervenție asupra calculatorului.
 - Păstrați copiile și **în afara calculatorului**: un disc extern sau o stocare criptată.
   Un disc defect sau un calculator furat nu trebuie să însemne pierderea arhivei.
-- Copiile conțin documentele clienților și, dacă a fost configurat un model online, cheia API.
+- Copiile conțin toate spețele arhivei și, dacă a fost configurat un model online, cheia API.
   Tratați-le cu același grad de confidențialitate ca originalele.
 - Verificați din când în când că o copie se poate restaura (de exemplu pe alt calculator).
 
@@ -329,7 +329,7 @@ Instalați aplicația pe calculatorul nou (pașii 2–4), copiați acolo fișier
    | `scripts\windows\actualizeaza.bat` | `bash scripts/linux-macos/actualizeaza.sh` |
 
 Scriptul face întâi o **copie de siguranță**, apoi reconstruiește aplicația și o repornește.
-Documentele și setările se păstrează. Versiunea nouă este afișată jos, în **Setări**.
+Spețele și setările se păstrează. Versiunea nouă este afișată jos, în **Setări**.
 Ce s-a schimbat în fiecare versiune: [CHANGELOG.md](../CHANGELOG.md).
 
 > Dacă ați modificat `docker-compose.yml` (de exemplu pentru placa video NVIDIA), refaceți
@@ -355,9 +355,9 @@ docker compose exec -u 0 app rm -rf /app/data/import
 
 Comanda parcurge toate subfolderele, adaugă fiecare fișier PDF, DOCX, JPG și PNG, sare peste
 duplicate și afișează la final câte fișiere au fost adăugate, câte erau deja în arhivă și
-care nu au putut fi citite (cu motivul). Ultima comandă șterge copia temporară; documentele
-rămân în arhivă. Cu modelul local, procesarea durează aproximativ 30 de secunde pe document;
-pentru mii de documente, lăsați calculatorul pornit peste noapte.
+care nu au putut fi citite (cu motivul). Ultima comandă șterge copia temporară; fișierele
+rămân în arhivă. Cu modelul local, procesarea durează aproximativ 30 de secunde pe fișier;
+pentru mii de fișiere, lăsați calculatorul pornit peste noapte.
 
 ---
 
@@ -370,7 +370,6 @@ modificare a lui `.env`, rulați `porneste` (sau `docker compose up -d`).
 | Opțiune | Când se schimbă |
 |---|---|
 | `PORT` | Portul 8000 este folosit de alt program. Exemplu: `PORT=8080`, apoi aplicația se deschide la `http://127.0.0.1:8080` (scurtătura se actualizează rulând din nou `instaleaza`) |
-| `DOC_TYPES` | Lista tipurilor de documente (doar cu ajutorul unui dezvoltator, pentru că denumirile afișate sunt în `app/static/strings.js`) |
 | `LOG_QUERIES` | `false` pentru a nu păstra istoricul căutărilor |
 
 **Fără internet, garantat.** Cu modelul local, aplicația nu are nevoie de internet după
@@ -391,7 +390,7 @@ deschiderea ei în rețea ar expune arhiva oricui din rețea.
 docker compose down
 ```
 
-**Ștergere completă, inclusiv a tuturor documentelor.** Faceți mai întâi o copie de
+**Ștergere completă, inclusiv a tuturor spețelor.** Faceți mai întâi o copie de
 siguranță! Operația este ireversibilă:
 
 ```bash
@@ -443,13 +442,13 @@ De obicei este prea puțină memorie alocată Docker. Măriți memoria (secțiun
 Vedeți [Performanță](#7-performanță). Pe un calculator fără placă video, un minut pe căutare este
 normal pentru modelul local.
 
-**Un document are starea „Eșuat”**
-Motivul este afișat sub document (de exemplu PDF protejat cu parolă sau fișier deteriorat).
+**Un fișier are starea „Eșuat”**
+Motivul este afișat sub fișier (de exemplu PDF protejat cu parolă sau fișier deteriorat).
 După rezolvare, apăsați **Reîncearcă** sau adăugați din nou fișierul.
 
 **Discul este plin**
 Docker păstrează versiuni vechi ale aplicației după actualizări. Eliberați spațiu cu
-`docker image prune` (nu atinge documentele).
+`docker image prune` (nu atinge spețele).
 
 ### Jurnalul aplicației
 
@@ -459,7 +458,7 @@ Pentru diagnosticare, într-un terminal deschis în folderul aplicației:
 docker compose logs --tail 200 app
 ```
 
-Jurnalul nu conține numele fișierelor sau conținutul documentelor (doar identificatori
+Jurnalul nu conține numele fișierelor sau conținutul spețelor (doar identificatori
 interni), deci poate fi trimis pentru asistență.
 
 ---
@@ -477,4 +476,4 @@ Toate se rulează dintr-un terminal deschis în folderul aplicației.
 | `docker compose exec ollama ollama list` | Modelele locale descărcate |
 | `docker compose exec ollama ollama pull gemma3:4b` | Descarcă un model local |
 | `docker volume ls` | Volumele de date (`arhiva-notariala_date`, `arhiva-notariala_modele`) |
-| `curl http://127.0.0.1:8000/api/health` | Starea aplicației: versiune, număr de documente |
+| `curl http://127.0.0.1:8000/api/health` | Starea aplicației: versiune, număr de fișiere |
