@@ -2,6 +2,8 @@
 
 # Arhiva Notarială
 
+[![Tests](https://github.com/luKaaa777/speta_find/actions/workflows/tests.yml/badge.svg)](https://github.com/luKaaa777/speta_find/actions/workflows/tests.yml)
+
 **A private archive of *spețe* with natural-language search, built for Romanian notary offices.**
 In Romanian notarial practice a *speță* is a case study: a legal situation or question together
 with its solution. Notaries keep them, singly or in whole collections, to see how a similar

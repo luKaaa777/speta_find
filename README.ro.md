@@ -2,6 +2,8 @@
 
 # Arhiva Notarială
 
+[![Tests](https://github.com/luKaaa777/speta_find/actions/workflows/tests.yml/badge.svg)](https://github.com/luKaaa777/speta_find/actions/workflows/tests.yml)
+
 **Arhiva digitală de spețe, cu căutare inteligentă, pentru birourile notariale.**
 Adăugați spețele biroului, fie câte una, fie culegeri întregi, apoi regăsiți soluția unei
 situații asemănătoare descriind-o cu propriile cuvinte: *„acceptarea succesiunii de către un
