@@ -18,8 +18,14 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
 
-import pymupdf
+import pypdfium2 as pdfium
 from PIL import Image
+from reportlab.lib.utils import simpleSplit
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.pdfgen import canvas
+
+from app.ingest.convert import find_font
 
 HERE = Path(__file__).parent
 DEFAULT_OUT = HERE / "docs"
@@ -553,71 +559,73 @@ def fixtures_ro() -> list[Fixture]:
 # ---------------------------------------------------------------------------
 # Writers
 
-A4 = pymupdf.paper_rect("a4")
+A4 = (595.28, 841.89)  # points
 MARGIN = 60
 
 
-# The built-in PDF Helvetica has no ă, ș, ț: Romanian text needs a real font file.
-FONT_FILES = [
-    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-    "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
-    "/usr/share/fonts/liberation/LiberationSans-Regular.ttf",
-    "/usr/share/fonts/noto/NotoSans-Regular.ttf",
-    "/usr/share/fonts/TTF/DejaVuSans.ttf",
-]
-
-
-def _font(text: str) -> dict:
+def _font(text: str) -> str:
+    """Helvetica covers Western European text; ă, ș, ț need a real font file."""
     if all(ord(c) < 256 for c in text):
-        return {"fontname": "helv"}
-    for path in FONT_FILES:
-        if Path(path).exists():
-            return {"fontname": "uni", "fontfile": path}
-    raise SystemExit("No font with Romanian letters found; install fonts-dejavu or fonts-liberation.")
+        return "Helvetica"
+    path = find_font()
+    if path is None:
+        raise SystemExit("No font with Romanian letters found; install fonts-dejavu or fonts-liberation.")
+    if "Unicode" not in pdfmetrics.getRegisteredFontNames():
+        pdfmetrics.registerFont(TTFont("Unicode", path))
+    return "Unicode"
 
 
-def _text_page(doc: pymupdf.Document, text: str) -> None:
-    page = doc.new_page(width=A4.width, height=A4.height)
-    rect = A4 + (MARGIN, MARGIN, -MARGIN, -MARGIN)
-    size = 10.5
+def _wrap(text: str, font: str, size: float) -> list[str]:
+    width = A4[0] - 2 * MARGIN
+    lines: list[str] = []
+    for para in text.split("\n"):
+        lines.extend(simpleSplit(para, font, size, width) or [""])
+    return lines
+
+
+def _text_page(pdf: canvas.Canvas, text: str) -> None:
+    """One page of text; the font shrinks until everything fits on the page."""
     font = _font(text)
-    while page.insert_textbox(rect, text, fontsize=size, **font) < 0 and size > 6:
-        page.clean_contents()
-        doc.delete_page(page.number)
-        page = doc.new_page(width=A4.width, height=A4.height)
+    size = 10.5
+    while True:
+        leading = size * 1.25
+        lines = _wrap(text, font, size)
+        if len(lines) * leading <= A4[1] - 2 * MARGIN or size <= 6:
+            break
         size -= 0.5
+    y = A4[1] - MARGIN - size
+    pdf.setFont(font, size)
+    for line in lines:
+        pdf.drawString(MARGIN, y, line)
+        y -= leading
+    pdf.showPage()
+
+
+def _pdf_bytes(pages: list[str]) -> bytes:
+    buf = io.BytesIO()
+    pdf = canvas.Canvas(buf, pagesize=A4, invariant=1)  # invariant: same bytes on every run
+    for text in pages:
+        _text_page(pdf, text)
+    pdf.save()
+    return buf.getvalue()
 
 
 def text_pdf(pages: list[str], out: Path) -> None:
-    doc = pymupdf.open()
-    for text in pages:
-        _text_page(doc, text)
-    doc.save(out)
-    doc.close()
+    out.write_bytes(_pdf_bytes(pages))
 
 
 def _render_pages(pages: list[str], dpi: int = 200) -> list[Image.Image]:
-    doc = pymupdf.open()
-    for text in pages:
-        _text_page(doc, text)
-    images = []
-    for page in doc:
-        pix = page.get_pixmap(dpi=dpi, colorspace=pymupdf.csGRAY)
-        images.append(Image.frombytes("L", (pix.width, pix.height), pix.samples))
-    doc.close()
-    return images
+    doc = pdfium.PdfDocument(_pdf_bytes(pages))
+    try:
+        return [page.render(scale=dpi / 72, grayscale=True).to_pil().convert("L") for page in doc]
+    finally:
+        doc.close()
 
 
 def scanned_pdf(pages: list[str], out: Path) -> None:
     """Pages rendered to images: no text layer at all, like a real scan."""
-    doc = pymupdf.open()
-    for img in _render_pages(pages):
-        buf = io.BytesIO()
-        img.save(buf, format="JPEG", quality=70)
-        page = doc.new_page(width=A4.width, height=A4.height)
-        page.insert_image(page.rect, stream=buf.getvalue())
-    doc.save(out)
-    doc.close()
+    images = _render_pages(pages)
+    images[0].save(out, format="PDF", save_all=True, append_images=images[1:], resolution=200.0, quality=70)
 
 
 def jpg(pages: list[str], out: Path) -> None:

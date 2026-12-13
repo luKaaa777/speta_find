@@ -3,19 +3,46 @@
 from __future__ import annotations
 
 import html
-import io
 import shutil
 import subprocess
 import tempfile
 from pathlib import Path
 
-import pymupdf
 from PIL import Image, ImageOps
 
 from . import IngestError
 
 MIN_IMAGE_DPI = 100
 ASSUMED_DPI = 300
+
+# The built-in PDF fonts have no ă, ș, ț: Romanian text needs a real font file.
+FONT_FILES = [
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+    "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",
+    "/usr/share/fonts/liberation/LiberationSans-Regular.ttf",
+    "/usr/share/fonts/noto/NotoSans-Regular.ttf",
+    "/usr/share/fonts/TTF/DejaVuSans.ttf",
+    "/Library/Fonts/Arial Unicode.ttf",
+    "C:/Windows/Fonts/arial.ttf",
+]
+
+
+def find_font() -> str | None:
+    return next((f for f in FONT_FILES if Path(f).exists()), None)
+
+
+def _pdf_font() -> str:
+    """Register a Unicode font with reportlab; Helvetica if none is installed."""
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+
+    path = find_font()
+    if path is None:
+        return "Helvetica"
+    if "Unicode" not in pdfmetrics.getRegisteredFontNames():
+        pdfmetrics.registerFont(TTFont("Unicode", path))
+    return "Unicode"
 
 
 def make_view_pdf(original: Path, mime_type: str, out: Path) -> None:
@@ -40,16 +67,10 @@ def image_to_pdf(src: Path, out: Path) -> None:
                 dpi = ASSUMED_DPI
             if img.mode not in ("RGB", "L"):
                 img = img.convert("RGB")
-            buf = io.BytesIO()
-            img.save(buf, format="PNG" if src.suffix.lower() == ".png" else "JPEG", quality=90)
-            width, height = img.size
+            # Pillow writes a one-page PDF; the page size follows from the resolution.
+            img.save(out, format="PDF", resolution=float(dpi), quality=90)
     except (OSError, ValueError) as exc:
         raise IngestError("Această imagine nu a putut fi deschisă; fișierul poate fi deteriorat.") from exc
-    doc = pymupdf.open()
-    page = doc.new_page(width=width * 72 / dpi, height=height * 72 / dpi)
-    page.insert_image(page.rect, stream=buf.getvalue())
-    doc.save(out)
-    doc.close()
 
 
 def _soffice() -> str | None:
@@ -108,16 +129,17 @@ def docx_text(src: Path) -> str:
 
 
 def docx_to_plain_pdf(src: Path, out: Path) -> None:
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
+
     text = docx_text(src)
-    body = "".join(f"<p>{html.escape(line) or '&nbsp;'}</p>" for line in text.split("\n"))
-    story = pymupdf.Story(html=f"<body style='font-family: sans-serif; font-size: 11pt'>{body}</body>")
-    writer = pymupdf.DocumentWriter(str(out))
-    mediabox = pymupdf.paper_rect("a4")
-    where = mediabox + (56, 56, -56, -56)
-    more = True
-    while more:
-        device = writer.begin_page(mediabox)
-        more, _ = story.place(where)
-        story.draw(device)
-        writer.end_page()
-    writer.close()
+    style = ParagraphStyle("body", fontName=_pdf_font(), fontSize=11, leading=14, spaceAfter=4)
+    story = [
+        Paragraph(html.escape(line), style) if line.strip() else Spacer(1, 8)
+        for line in text.split("\n")
+    ]
+    margin = 56
+    SimpleDocTemplate(
+        str(out), pagesize=A4, leftMargin=margin, rightMargin=margin, topMargin=margin, bottomMargin=margin
+    ).build(story or [Spacer(1, 1)])

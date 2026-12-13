@@ -4,7 +4,7 @@ import uuid
 from datetime import date
 from pathlib import Path
 
-import pymupdf
+import pypdfium2 as pdfium
 import pytest
 
 from app.db import get_conn
@@ -344,7 +344,7 @@ def test_jobs_left_running_are_requeued(settings):
 def test_scanned_pdf_is_findable_by_scanned_words(client, tmp_path):
     path = tmp_path / "scan.pdf"
     scanned_pdf(["AKTE VAN VERDELING\nDe nalatenschap van Hendrik de Vries wordt verdeeld.\nToedeling: Lindelaan 3 te Utrecht."], path)
-    assert all(not p.get_text().strip() for p in pymupdf.open(path))
+    assert all(not page.get_textpage().get_text_range().strip() for page in pdfium.PdfDocument(path))
     [res] = upload(client, path)
     doc = wait_done(client, res["id"])
     assert doc["status"] == "ready", doc

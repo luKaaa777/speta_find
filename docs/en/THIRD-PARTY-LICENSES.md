@@ -15,10 +15,12 @@ Arhiva Notarială license ([LICENSE](../../LICENSE)) does not apply to them.
 | Pydantic | MIT |
 | python-multipart | Apache-2.0 |
 | python-dotenv | BSD-3-Clause |
-| PyMuPDF | AGPL-3.0 or Artifex commercial license |
+| pypdfium2 and PDFium | Apache-2.0 / BSD-3-Clause |
+| ReportLab | BSD-3-Clause |
 | python-docx | MIT |
 | OCRmyPDF | MPL-2.0 |
 | pikepdf | MPL-2.0 |
+| img2pdf (used by OCRmyPDF) | LGPL-3.0 |
 | Pillow | MIT-CMU |
 | sentence-transformers | Apache-2.0 |
 | Transformers (Hugging Face) | Apache-2.0 |

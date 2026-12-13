@@ -36,7 +36,7 @@ One Python process (FastAPI + uvicorn), one SQLite file and one folder of files:
 | Interface | Plain HTML, CSS and JavaScript (no build step), in `app/static/` |
 | Database | SQLite in WAL mode, with FTS5 (`unicode61 remove_diacritics 2`) for keyword search |
 | Semantic search | `intfloat/multilingual-e5-base` (sentence-transformers, local), brute-force vector search in NumPy |
-| Text extraction | PyMuPDF |
+| Text extraction | PDFium (pypdfium2) |
 | OCR | `ocrmypdf --skip-text` with Tesseract (`ron+eng`; the Docker image also has `nld`) |
 | Word conversion | LibreOffice (`soffice --headless`) |
 | Language model | Ollama (local), OpenAI-compatible services, or Anthropic Claude through the official SDK |
@@ -83,8 +83,8 @@ Each file is:
 1. copied to disk in 1 MB chunks (no size limit; the file is never held whole in memory), with
    a SHA-256 hash for duplicate detection;
 2. converted to `view.pdf` for viewing (LibreOffice for DOCX; images are placed on a PDF page
-   with PyMuPDF);
-3. read page by page with PyMuPDF; if any page has fewer than 25 characters,
+   with Pillow);
+3. read page by page with PDFium (pypdfium2); if any page has fewer than 25 characters,
    `ocrmypdf --skip-text -l ron+eng` runs and the text is extracted again;
 4. sent to the language model (the first 2 pages and the end of the last page, where the date
    often appears) for the title (the legal problem of a speță, or the title of a collection),

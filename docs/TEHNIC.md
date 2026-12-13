@@ -36,7 +36,7 @@ Un singur proces Python (FastAPI + uvicorn), un fișier SQLite și un folder de 
 | Interfață | HTML, CSS și JavaScript simplu (fără build), în `app/static/` |
 | Bază de date | SQLite în mod WAL, cu FTS5 (`unicode61 remove_diacritics 2`) pentru căutarea după cuvinte |
 | Căutare după sens | `intfloat/multilingual-e5-base` (sentence-transformers, local), căutare vectorială în NumPy |
-| Extragerea textului | PyMuPDF |
+| Extragerea textului | PDFium (pypdfium2) |
 | OCR | `ocrmypdf --skip-text` cu Tesseract (`ron+eng`; imaginea Docker are și `nld`) |
 | Conversie Word | LibreOffice (`soffice --headless`) |
 | Model de limbaj | Ollama (local), servicii compatibile OpenAI, sau Anthropic Claude prin SDK-ul oficial |
@@ -83,8 +83,8 @@ Fiecare fișier este:
 1. copiat pe disc în bucăți de 1 MB (fără limită de mărime; fișierul nu este ținut întreg în
    memorie), cu calculul SHA-256 pentru detectarea duplicatelor;
 2. convertit în `view.pdf` pentru vizualizare (LibreOffice pentru DOCX; imaginile sunt puse
-   într-o pagină PDF cu PyMuPDF);
-3. citit pagină cu pagină cu PyMuPDF; dacă vreo pagină are sub 25 de caractere, se rulează
+   într-o pagină PDF cu Pillow);
+3. citit pagină cu pagină cu PDFium (pypdfium2); dacă vreo pagină are sub 25 de caractere, se rulează
    `ocrmypdf --skip-text -l ron+eng` și textul se extrage din nou;
 4. trimis modelului de limbaj (primele 2 pagini și sfârșitul ultimei pagini, unde apare adesea
    data) pentru titlu (problema juridică a speței sau titlul culegerii), dată, părți, adrese și

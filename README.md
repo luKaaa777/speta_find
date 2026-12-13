@@ -61,7 +61,7 @@ Arhiva Notarială was designed around professional secrecy:
 | Storage | SQLite (WAL) with FTS5 full-text index, files on disk, streamed uploads of any size |
 | Retrieval | Hybrid search: BM25 (FTS5) + dense vectors (`multilingual-e5-base`, local), merged with reciprocal rank fusion |
 | LLM layer | Pluggable providers: Ollama (local Gemma 3), any OpenAI-compatible API, Anthropic Claude via the official SDK; JSON-schema structured output with graceful fallbacks; per-search model choice |
-| Document pipeline | PyMuPDF text extraction, OCRmyPDF/Tesseract for scans, LibreOffice for DOCX, LLM metadata extraction with a regex fallback for Romanian legal date formats |
+| Document pipeline | PDFium (pypdfium2) text extraction, OCRmyPDF/Tesseract for scans, LibreOffice for DOCX, LLM metadata extraction with a regex fallback for Romanian legal date formats |
 | Frontend | Plain HTML, CSS and JavaScript (no build step), all text in one strings file, light/dark theme |
 | Security | No login by design; access restricted to this computer with Host-header (DNS-rebinding) and Origin / Sec-Fetch-Site (cross-site request) checks, strict CSP |
 | Packaging | Docker Compose (app + Ollama), install / backup / restore / update scripts for Windows, macOS and Linux |
