@@ -1,0 +1,190 @@
+name: Release
+
+# On a version tag (v1.2.0, or v1.2.0-rc.1 for a test release): publish the app image to
+# GitHub's container registry, build the Windows installer, and attach it to a GitHub release.
+# On a push that touches the installer, only build and test the installer.
+
+on:
+  push:
+    tags: ["v*"]
+    branches: ["**"]
+    paths:
+      - "installer/**"
+      - "scripts/windows/**"
+      - "docker-compose*.yml"
+      - ".github/workflows/release.yml"
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/lukaaa777/speta_find
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      release: ${{ steps.v.outputs.release }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        shell: python
+        run: |
+          import os, re
+          app = re.search(r'__version__ = "([^"]+)"', open("app/__init__.py").read()).group(1)
+          ref = os.environ["GITHUB_REF"]
+          if ref.startswith("refs/tags/v"):
+              version = ref.removeprefix("refs/tags/v")
+              if version.split("-")[0] != app:
+                  raise SystemExit(f"Tag v{version} does not match app/__init__.py ({app})")
+              release, prerelease = "true", str("-" in version).lower()
+          else:
+              version, release, prerelease = app, "false", "false"
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write(f"version={version}\nrelease={release}\nprerelease={prerelease}\n")
+          print(f"version {version}, release {release}, prerelease {prerelease}")
+
+  image:
+    needs: version
+    if: needs.version.outputs.release == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}
+          # "latest" only for final versions, not for test releases such as 1.2.0-rc.1.
+          tags: |
+            type=raw,value=${{ needs.version.outputs.version }}
+            type=raw,value=latest,enable=${{ needs.version.outputs.prerelease == 'false' }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          provenance: false
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+  installer:
+    needs: version
+    runs-on: windows-2022
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Gather the installer's files
+        run: python installer/prepare.py --image "${{ env.IMAGE }}:${{ env.VERSION }}"
+
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Build ArhivaNotariala-Setup.exe
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$env:VERSION" installer\ArhivaNotariala.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Test install, update and uninstall
+        run: |
+          $setup = "installer\Output\ArhivaNotariala-Setup.exe"
+          $dir = "C:\TestArhiva"
+          $setupArgs = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/NODOCKER=1', "/DIR=$dir"
+
+          function Install($log) {
+            $p = Start-Process $setup -ArgumentList ($setupArgs + "/LOG=$log") -Wait -PassThru
+            if ($p.ExitCode -ne 0) { Get-Content $log; throw "Setup exited with $($p.ExitCode)" }
+          }
+
+          Install "C:\setup1.log"
+          foreach ($f in 'docker-compose.yml', 'docker-compose.nas.yml', '.env.example', 'arhiva.ico',
+                         'scripts\windows\porneste.bat', 'scripts\windows\_comun.bat', 'docs\GHID-UTILIZARE.md',
+                         'arhive', 'backups', 'unins000.exe') {
+            if (-not (Test-Path "$dir\$f")) { throw "Missing after install: $f" }
+          }
+          if (-not (Select-String -Path "$dir\docker-compose.yml" -SimpleMatch "image: $env:IMAGE`:$env:VERSION")) {
+            throw "docker-compose.yml does not use the published image"
+          }
+          if (Select-String -Path "$dir\docker-compose.yml" -SimpleMatch "build:") { throw "docker-compose.yml still builds" }
+          $shortcut = Get-ChildItem "$env:PUBLIC\Desktop" -Filter "Arhiva Notarial*.lnk"
+          if (-not $shortcut) { throw "No desktop shortcut" }
+
+          # Spețe added by the user must survive an update and an uninstall.
+          Set-Content "$dir\arhive\speta.pdf" "test"
+          Set-Content "$dir\.env" "PORT=8000"
+          Install "C:\setup2.log"
+          if (-not (Test-Path "$dir\arhive\speta.pdf")) { throw "Update removed the spețe" }
+          if ((Get-Content "$dir\.env") -ne "PORT=8000") { throw "Update changed .env" }
+
+          Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
+          for ($i = 0; $i -lt 60 -and (Test-Path "$dir\unins000.exe"); $i++) { Start-Sleep 1 }
+          if (Test-Path "$dir\scripts") { throw "Uninstall left the app's files" }
+          if (-not (Test-Path "$dir\arhive\speta.pdf")) { throw "Uninstall removed the spețe" }
+          Write-Host "Install, update and uninstall: OK"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ArhivaNotariala-Setup
+          path: installer/Output/ArhivaNotariala-Setup.exe
+
+  release:
+    needs: [version, image, installer]
+    if: needs.version.outputs.release == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ArhivaNotariala-Setup
+      - name: Release notes from CHANGELOG.md
+        shell: python
+        run: |
+          import os, re
+          version = os.environ["VERSION"].split("-")[0]
+          s = open("CHANGELOG.md", encoding="utf-8").read()
+          def section(level):
+              m = re.search(rf"\n{level} {re.escape(version)} - [^\n]*\n(.*?)(?=\n{level} |\n---|\Z)", s, re.S)
+              return m.group(1).strip() if m else ""
+          # Romanian subsections are "###", English ones "####": both become "####" under "## Română"/"## English".
+          ro = re.sub(r"^### ", "#### ", section("##"), flags=re.M)
+          en = section("###")
+          repo = os.environ["GITHUB_REPOSITORY"]
+          notes = (
+              f"**Windows:** descărcați și rulați **ArhivaNotariala-Setup.exe** de mai jos. "
+              f"Download and run **ArhivaNotariala-Setup.exe** below.\n\n"
+              f"[Ghid de descărcare și instalare](https://github.com/{repo}/blob/master/docs/DESCARCARE.md) · "
+              f"[Download and installation guide](https://github.com/{repo}/blob/master/docs/en/DOWNLOAD.md)\n\n"
+              f"---\n\n## Română\n\n{ro}\n\n## English\n\n{en}\n"
+          )
+          open("notes.md", "w", encoding="utf-8").write(notes)
+      - name: Create the release
+        run: |
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            gh release upload "v$VERSION" ArhivaNotariala-Setup.exe --clobber
+          elif [ "${{ needs.version.outputs.prerelease }}" = "true" ]; then
+            gh release create "v$VERSION" ArhivaNotariala-Setup.exe --title "Arhiva Notarială $VERSION" --notes-file notes.md --prerelease
+          else
+            gh release create "v$VERSION" ArhivaNotariala-Setup.exe --title "Arhiva Notarială $VERSION" --notes-file notes.md --latest
+          fi

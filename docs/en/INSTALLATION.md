@@ -141,6 +141,12 @@ docker compose version
 
 ## 3. Downloading the app
 
+> **Windows: the simplest way.** The **ArhivaNotariala-Setup.exe** installer also installs
+> Docker Desktop if it is missing, and does steps 2–4 by itself: see the
+> [Download and installation guide](DOWNLOAD.md). The app goes into `C:\ArhivaNotariala`, with
+> the same scripts and folders as below, so the rest of this guide applies to it too. The steps
+> below are for installing from source (macOS, Linux or Windows).
+
 1. On the app's GitHub page, open **Releases** and download the `.zip` of the newest version
    (or use the green **Code → Download ZIP** button). With Git:
    `git clone <repository address> ArhivaNotariala`.
@@ -207,7 +213,7 @@ where it stopped and deletes no data.
    **Caută** (Search). It must appear under *Rezultate potrivite* (Matches) and open on the
    right.
 5. At the bottom of **Setări** (Settings), the installed version is shown (for example
-   *versiunea 1.1.0*).
+   *versiunea 1.2.0*).
 
 The installation is complete. Show the staff the [User guide](USER-GUIDE.md).
 
@@ -337,6 +343,10 @@ Nothing is processed again. The settings (language model, API key) are then set 
 ---
 
 ## 9. Updating to a new version
+
+**Installed with ArhivaNotariala-Setup.exe:** download the new `ArhivaNotariala-Setup.exe` and
+run it. It makes a backup first, then replaces the app; the new version is downloaded at the
+next start. The steps below are for a source installation.
 
 1. Download the new version (from **Releases**) and unzip it **over the existing folder**,
    replacing the files. If you installed with Git, the script does this step for you.
@@ -477,6 +487,11 @@ computers, install the app on each one and use an archive on a NAS
 ---
 
 ## 13. Uninstalling
+
+**Installed with ArhivaNotariala-Setup.exe:** Windows Settings → **Apps** → **Arhiva
+Notarială** → **Uninstall**. The app is stopped and its files are removed; the spețe
+(`C:\ArhivaNotariala\arhive`), the backups and the data volume are kept. The app's Docker
+images (about 5 GB) can be removed in Docker Desktop → **Images**.
 
 **Stop, keeping the data** (the app can be reinstalled at any time with `instaleaza`):
 

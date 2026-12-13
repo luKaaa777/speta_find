@@ -5,6 +5,22 @@
 Formatul urmează [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/), iar numerotarea
 versiunilor urmează [Semantic Versioning](https://semver.org/lang/ro/).
 
+## 1.2.0 - 2026-12-13
+
+### Adăugat
+- **Program de instalare pentru Windows**: `ArhivaNotariala-Setup.exe`, atașat fiecărei
+  versiuni. Instalează Docker Desktop dacă lipsește, pune aplicația în `C:\ArhivaNotariala` și
+  creează scurtăturile. Nu mai este nevoie de dezarhivare, de redenumirea folderului sau de
+  rularea scripturilor.
+- Aplicația este publicată gata construită la fiecare versiune, deci nu mai este construită pe
+  calculatorul biroului (fără cele 20–40 de minute de construire).
+- Actualizare prin rularea noului program de instalare, cu o copie de siguranță făcută înainte.
+- Pictogramă pentru aplicație.
+
+### Modificat
+- Scurtătura și scriptul `porneste` pornesc și Docker Desktop, dacă nu rulează, și descarcă
+  modelul de limbaj la prima pornire.
+
 ## 1.1.0 - 2026-12-13
 
 ### Adăugat
@@ -68,6 +84,21 @@ Prima versiune.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
+
+### 1.2.0 - 2026-12-13
+
+#### Added
+- **Windows installer**: `ArhivaNotariala-Setup.exe`, attached to every release. It installs
+  Docker Desktop if it is missing, puts the app in `C:\ArhivaNotariala` and creates the
+  shortcuts. No more unzipping, renaming folders or running scripts.
+- The app is published ready-built with every release, so it is no longer built on the office
+  computer (no more 20–40 minute build).
+- Updating by running the new installer, with a backup made first.
+- An icon for the app.
+
+#### Changed
+- The shortcut and the `porneste` (start) script also start Docker Desktop when it is not
+  running, and download the language model at the first start.
 
 ### 1.1.0 - 2026-12-13
 

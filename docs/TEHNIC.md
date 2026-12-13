@@ -74,6 +74,7 @@ app/
   search/            căutarea: interpretarea cererii, regăsire, verificare, ordonare
   llm/               adaptoarele pentru modelele de limbaj și setările lor
   static/            interfața; tot textul afișat este în strings.js
+installer/           programul de instalare pentru Windows (Inno Setup): ArhivaNotariala.iss, prepare.py
 scripts/
   windows/           instalare, pornire, oprire, backup, restaurare, actualizare (.bat)
   linux-macos/       aceleași, pentru bash
@@ -336,12 +337,34 @@ Toate rutele răspund doar cererilor locale (secțiunea 5).
 
 1. Actualizați `__version__` în `app/__init__.py` și adăugați o secțiune în `CHANGELOG.md`.
 2. Rulați testele.
-3. Creați o etichetă Git și publicați-o: `git tag v1.1.0 && git push origin v1.1.0`.
-4. Pe GitHub, *Releases → Draft a new release*, alegeți eticheta și copiați notele din
-   `CHANGELOG.md`. GitHub atașează automat arhivele `.zip` și `.tar.gz` ale codului.
+3. Creați o etichetă Git și publicați-o: `git tag v1.2.0 && git push origin v1.2.0`. Pentru o
+   versiune de probă: `v1.2.0-rc.1`.
 
-Clienții actualizează dezarhivând noua versiune peste cea veche și rulând `actualizeaza`
-(vedeți [Ghidul de instalare](INSTALARE.md#9-actualizarea-la-o-versiune-nouă)).
+Fluxul `.github/workflows/release.yml` face restul:
+
+- publică imaginea aplicației la `ghcr.io/lukaaa777/speta_find:<versiune>` (și `latest`, doar
+  pentru versiunile finale);
+- construiește `ArhivaNotariala-Setup.exe` pe Windows (`installer/prepare.py` adună fișierele,
+  cu un `docker-compose.yml` care descarcă imaginea în loc s-o construiască; Inno Setup
+  compilează `installer/ArhivaNotariala.iss`) și îl testează: instalare, actualizare și
+  dezinstalare fără Docker (`/NODOCKER=1`), cu verificarea că spețele și `.env` rămân;
+- creează versiunea pe GitHub, cu notele din `CHANGELOG.md` și programul de instalare atașat.
+  Versiunile `-rc` sunt marcate *pre-release*, deci legătura `releases/latest` nu le arată.
+
+La fiecare modificare a fișierelor programului de instalare, același flux construiește și
+testează programul, fără să publice nimic.
+
+Pachetul de imagini de pe GitHub trebuie să fie **public** (setare făcută o singură dată, în
+*Packages → speta_find → Package settings → Change visibility*), altfel calculatoarele
+clienților nu pot descărca imaginea.
+
+Programul de instalare nu este semnat digital, deci Windows afișează avertismentul SmartScreen
+la prima rulare. Pentru semnare este nevoie de un certificat de semnare a codului, folosit apoi
+în fluxul de lansare.
+
+Clienții care au instalat cu programul de instalare actualizează rulând noul
+`ArhivaNotariala-Setup.exe`; ceilalți dezarhivează noua versiune peste cea veche și rulează
+`actualizeaza` (vedeți [Ghidul de instalare](INSTALARE.md#9-actualizarea-la-o-versiune-nouă)).
 
 ## 12. Limitări cunoscute
 
@@ -372,5 +395,9 @@ Clienții actualizează dezarhivând noua versiune peste cea veche și rulând `
 - **NAS.** Testat cu două instanțe Docker pe același folder (montat local), nu încă pe un NAS
   real prin SMB. Dacă NAS-ul nu este accesibil la pornire, containerul nu pornește (Docker nu
   poate monta volumul).
+- **Programul de instalare pentru Windows** este construit și testat automat (fără Docker),
+  dar instalarea Docker Desktop și prima pornire depind de calculator (virtualizare, WSL) și
+  nu au fost încă verificate pe un calculator Windows real. Nu este semnat digital.
+  Imaginea publicată este doar pentru `linux/amd64` (calculatoare Intel/AMD).
 - Testat pe Linux x86-64. Imaginea Docker ar trebui să se construiască și pe Windows (WSL 2) și
   pe Mac cu procesor Apple, dar acestea nu au fost încă verificate.

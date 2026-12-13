@@ -141,6 +141,12 @@ docker compose version
 
 ## 3. Descărcarea aplicației
 
+> **Windows: calea cea mai simplă.** Programul de instalare **ArhivaNotariala-Setup.exe**
+> instalează și Docker Desktop, dacă lipsește, și face singur pașii 2–4: vedeți
+> [Ghidul de descărcare și instalare](DESCARCARE.md). Aplicația ajunge în `C:\ArhivaNotariala`,
+> cu aceleași scripturi și foldere ca mai jos, deci restul acestui ghid este valabil și pentru
+> ea. Pașii de mai jos sunt pentru instalarea din codul sursă (macOS, Linux sau Windows).
+
 1. Pe pagina GitHub a aplicației, deschideți secțiunea **Releases** și descărcați arhiva
    `.zip` a celei mai noi versiuni (sau butonul verde **Code → Download ZIP**).
    Dacă folosiți Git: `git clone <adresa depozitului> ArhivaNotariala`.
@@ -205,7 +211,7 @@ rămas și nu șterge date.
    Așteptați starea **Gata** și verificați titlul și data completate automat.
 4. În **Căutare**, descrieți situația din speță în câteva cuvinte și apăsați **Caută**. Speța
    trebuie să apară în *Rezultate potrivite* și să se deschidă în dreapta.
-5. În **Setări**, jos, este afișată versiunea instalată (de exemplu *versiunea 1.1.0*).
+5. În **Setări**, jos, este afișată versiunea instalată (de exemplu *versiunea 1.2.0*).
 
 Instalarea este completă. Arătați personalului [Ghidul de utilizare](GHID-UTILIZARE.md).
 
@@ -334,6 +340,10 @@ Setările (modelul de limbaj, cheia API) se refac atunci manual.
 ---
 
 ## 9. Actualizarea la o versiune nouă
+
+**Instalat cu ArhivaNotariala-Setup.exe:** descărcați noul `ArhivaNotariala-Setup.exe` și
+rulați-l. Programul face întâi o copie de siguranță, apoi înlocuiește aplicația; la următoarea
+pornire se descarcă noua versiune. Pașii de mai jos sunt pentru instalarea din codul sursă.
 
 1. Descărcați noua versiune (din **Releases**) și dezarhivați-o **peste folderul existent**,
    înlocuind fișierele. Dacă ați instalat cu Git, acest pas este făcut automat de script.
@@ -474,6 +484,11 @@ calculatoare, instalați aplicația pe fiecare și folosiți o arhivă pe NAS
 ---
 
 ## 13. Dezinstalare
+
+**Instalat cu ArhivaNotariala-Setup.exe:** Setări Windows → **Aplicații** → **Arhiva
+Notarială** → **Dezinstalare**. Aplicația este oprită și fișierele ei sunt șterse; spețele
+(`C:\ArhivaNotariala\arhive`), copiile de siguranță și volumul de date rămân. Imaginile Docker
+ale aplicației (aproximativ 5 GB) se pot șterge din Docker Desktop → **Images**.
 
 **Oprire, cu păstrarea datelor** (aplicația se poate reinstala oricând cu `instaleaza`):
 

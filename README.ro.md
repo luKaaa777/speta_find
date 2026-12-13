@@ -82,15 +82,19 @@ pentru fiecare fișier nou. Detalii în [Ghidul de instalare](docs/INSTALARE.md#
 
 ## Instalare rapidă
 
-Pentru biroul notarial, pas cu pas și fără termeni tehnici:
-**[Ghid de descărcare și instalare](docs/DESCARCARE.md)**. Pe scurt:
+**Windows:** descărcați **[ArhivaNotariala-Setup.exe](https://github.com/luKaaa777/speta_find/releases/latest/download/ArhivaNotariala-Setup.exe)** și rulați-l. Programul
+instalează și Docker Desktop, dacă lipsește, și creează scurtătura **Arhiva Notarială** pe
+Desktop. Pașii, explicați pentru biroul notarial, sunt în
+**[Ghidul de descărcare și instalare](docs/DESCARCARE.md)**.
+
+**macOS și Linux** (sau Windows, din codul sursă):
 
 1. Instalați și porniți **Docker Desktop** (pe Linux: Docker Engine cu pluginul Compose).
 2. Descărcați această aplicație: butonul verde **Code → Download ZIP** (sau secțiunea
    **Releases**) și dezarhivați-o, de exemplu în `C:\ArhivaNotariala` sau `~/ArhivaNotariala`.
 3. Rulați scriptul de instalare:
+   - **macOS / Linux:** în Terminal, `bash scripts/linux-macos/instaleaza.sh`
    - **Windows:** dublu-clic pe `scripts\windows\instaleaza.bat`
-   - **macOS / Linux:** în Terminal, `./scripts/linux-macos/instaleaza.sh`
 4. La final se deschide aplicația, la **<http://127.0.0.1:8000>**, iar pe Desktop apare o
    scurtătură **Arhiva Notarială**.
 

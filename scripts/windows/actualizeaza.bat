@@ -21,8 +21,15 @@ if not errorlevel 1 (
   call "%~dp0_comun.bat" :setari
 )
 
-echo Se reconstruieste aplicatia...
-docker compose up -d --build || goto esec
+if exist "Dockerfile" (
+  echo Se reconstruieste aplicatia...
+  docker compose up -d --build || goto esec
+) else (
+  rem Instalat cu programul de instalare: imaginea se descarca, nu se construieste.
+  echo Se descarca aplicatia...
+  docker compose pull || goto esec
+  docker compose up -d || goto esec
+)
 rem Stergem doar imaginile vechi ale acestei aplicatii, nu si pe ale altor programe.
 docker image prune -f --filter "label=ro.arhiva-notariala=1" >nul 2>&1
 call "%~dp0_comun.bat" :asteapta_aplicatia || goto esec

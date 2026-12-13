@@ -71,7 +71,7 @@ Arhiva Notarială was designed around professional secrecy:
 | Document pipeline | PDFium (pypdfium2) text extraction, OCRmyPDF/Tesseract for scans, LibreOffice for DOCX, LLM metadata extraction with a regex fallback for Romanian legal date formats |
 | Frontend | Plain HTML, CSS and JavaScript (no build step), all text in one strings file, light/dark theme |
 | Security | No login by design; access restricted to this computer with Host-header (DNS-rebinding) and Origin / Sec-Fetch-Site (cross-site request) checks, strict CSP |
-| Packaging | Docker Compose (app + Ollama), install / backup / restore / update scripts for Windows, macOS and Linux |
+| Packaging | Docker Compose (app + Ollama); a Windows installer (Inno Setup) that installs Docker Desktop if needed and pulls the image published to GHCR by the release workflow; backup / restore / update scripts for Windows, macOS and Linux |
 | Quality | 110+ automated tests (fake embedder and LLM, run offline in seconds) and a retrieval/answer evaluation on invented Romanian, English and Dutch documents |
 
 More in the [technical documentation](docs/en/TECHNICAL.md).
@@ -100,15 +100,19 @@ file. See [Performance](docs/en/INSTALLATION.md#7-performance).
 
 ## Quick start
 
-For the notary office, step by step and without technical terms:
-**[Download and installation guide](docs/en/DOWNLOAD.md)**. In short:
+**Windows:** download **[ArhivaNotariala-Setup.exe](https://github.com/luKaaa777/speta_find/releases/latest/download/ArhivaNotariala-Setup.exe)** and run it. It also installs
+Docker Desktop if it is missing, and creates an **Arhiva Notarială** shortcut on the desktop.
+The steps, explained for the notary office, are in the
+**[Download and installation guide](docs/en/DOWNLOAD.md)**.
+
+**macOS and Linux** (or Windows, from source):
 
 1. Install and start **Docker Desktop** (on Linux: Docker Engine with the Compose plugin).
 2. Download this repository (**Code → Download ZIP**, or **Releases**) and unzip it, for
    example to `C:\ArhivaNotariala` or `~/ArhivaNotariala`.
 3. Run the installer:
-   - **Windows:** double-click `scripts\windows\instaleaza.bat`
    - **macOS / Linux:** `bash scripts/linux-macos/instaleaza.sh`
+   - **Windows:** double-click `scripts\windows\instaleaza.bat`
 4. The app opens at **<http://127.0.0.1:8000>**, and an **Arhiva Notarială** shortcut appears on
    the desktop.
 

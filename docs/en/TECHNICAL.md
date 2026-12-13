@@ -74,6 +74,7 @@ app/
   search/            search: request parsing, retrieval, judging, ordering
   llm/               language model adapters and their settings
   static/            the interface; all displayed text is in strings.js
+installer/           the Windows installer (Inno Setup): ArhivaNotariala.iss, prepare.py
 scripts/
   windows/           install, start, stop, backup, restore, update (.bat)
   linux-macos/       the same, for bash
@@ -331,12 +332,32 @@ All routes answer local requests only (section 5).
 
 1. Update `__version__` in `app/__init__.py` and add a section to `CHANGELOG.md`.
 2. Run the tests.
-3. Create and push a Git tag: `git tag v1.1.0 && git push origin v1.1.0`.
-4. On GitHub, *Releases → Draft a new release*, choose the tag and paste the notes from
-   `CHANGELOG.md`. GitHub attaches the `.zip` and `.tar.gz` source archives automatically.
+3. Create and push a Git tag: `git tag v1.2.0 && git push origin v1.2.0`. For a test release:
+   `v1.2.0-rc.1`.
 
-Customers update by unzipping the new version over the old one and running `actualizeaza`
-(update); see the [Installation guide](INSTALLATION.md#9-updating-to-a-new-version).
+The `.github/workflows/release.yml` workflow does the rest:
+
+- publishes the app image to `ghcr.io/lukaaa777/speta_find:<version>` (and `latest`, for final
+  versions only);
+- builds `ArhivaNotariala-Setup.exe` on Windows (`installer/prepare.py` gathers the files, with
+  a `docker-compose.yml` that pulls the image instead of building it; Inno Setup compiles
+  `installer/ArhivaNotariala.iss`) and tests it: install, update and uninstall without Docker
+  (`/NODOCKER=1`), checking that the spețe and `.env` survive;
+- creates the GitHub release, with the notes from `CHANGELOG.md` and the installer attached.
+  `-rc` versions are marked *pre-release*, so the `releases/latest` link skips them.
+
+Any change to the installer's files makes the same workflow build and test the installer,
+without publishing anything.
+
+The image package on GitHub must be **public** (a one-time setting: *Packages → speta_find →
+Package settings → Change visibility*), or customers' computers cannot pull the image.
+
+The installer is not digitally signed, so Windows shows the SmartScreen warning on its first
+run. Signing needs a code-signing certificate, used in the release workflow.
+
+Customers who installed with the installer update by running the new
+`ArhivaNotariala-Setup.exe`; the others unzip the new version over the old one and run
+`actualizeaza` (update); see the [Installation guide](INSTALLATION.md#9-updating-to-a-new-version).
 
 ## 12. Known limits
 
@@ -363,5 +384,9 @@ Customers update by unzipping the new version over the old one and running `actu
 - **NAS.** Tested with two Docker instances on the same (locally mounted) folder, not yet on a
   real NAS over SMB. If the NAS cannot be reached at start-up, the container does not start
   (Docker cannot mount the volume).
+- **The Windows installer** is built and tested automatically (without Docker), but installing
+  Docker Desktop and the first start depend on the computer (virtualization, WSL) and have not
+  yet been checked on a real Windows computer. It is not digitally signed. The published image
+  is `linux/amd64` only (Intel/AMD computers).
 - Tested on Linux x86-64. The Docker image should also build on Windows (WSL 2) and on Apple
   Silicon Macs, but this has not been verified yet.
