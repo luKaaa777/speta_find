@@ -1,7 +1,7 @@
 ﻿; Arhiva Notarială: Windows installer (Inno Setup 6.4 or newer).
 ; Built by .github/workflows/release.yml, from the repository root:
 ;   python installer/prepare.py --image ghcr.io/lukaaa777/speta_find:X.Y.Z
-;   iscc /DAppVersion=X.Y.Z installer\ArhivaNotariala.iss
+;   iscc /DAppVersion=X.Y.Z[-rc.N] /DFileVersion=X.Y.Z installer\ArhivaNotariala.iss
 ;
 ; What it does: installs Docker Desktop if it is missing (then asks for a restart), copies the
 ; app's files (a docker-compose.yml that pulls the published image, the Windows scripts, the
@@ -13,6 +13,10 @@
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
+#endif
+; Windows' file version must be numeric: 1.2.0 for 1.2.0-rc.1.
+#ifndef FileVersion
+  #define FileVersion AppVersion
 #endif
 #define AppName "Arhiva Notarială"
 #define DockerUrl "https://desktop.docker.com/win/main/amd64/Docker%20Desktop%20Installer.exe"
@@ -26,7 +30,7 @@ AppVerName={#AppName} {#AppVersion}
 AppPublisher=luKaaa777
 AppPublisherURL={#RepoUrl}
 AppSupportURL={#RepoUrl}/blob/master/docs/DESCARCARE.md
-VersionInfoVersion={#AppVersion}
+VersionInfoVersion={#FileVersion}
 DefaultDirName={sd}\ArhivaNotariala
 DisableDirPage=auto
 DisableProgramGroupPage=yes

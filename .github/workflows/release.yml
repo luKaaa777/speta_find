@@ -41,7 +41,8 @@ jobs:
                   raise SystemExit(f"Tag v{version} does not match app/__init__.py ({app})")
               release, prerelease = "true", str("-" in version).lower()
           else:
-              version, release, prerelease = app, "false", "false"
+              # Not a release: a version with a suffix, so the installer is also tested with one.
+              version, release, prerelease = f"{app}-dev", "false", "false"
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
               out.write(f"version={version}\nrelease={release}\nprerelease={prerelease}\n")
           print(f"version {version}, release {release}, prerelease {prerelease}")
@@ -99,7 +100,8 @@ jobs:
 
       - name: Build ArhivaNotariala-Setup.exe
         run: |
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$env:VERSION" installer\ArhivaNotariala.iss
+          $fileVersion = $env:VERSION.Split('-')[0]
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$env:VERSION" "/DFileVersion=$fileVersion" installer\ArhivaNotariala.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Test install, update and uninstall
