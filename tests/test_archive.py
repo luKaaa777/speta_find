@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import uuid
 from pathlib import Path
 
@@ -303,3 +304,23 @@ def test_an_archive_from_the_previous_version_is_moved_into_a_folder(settings, t
         assert json.loads(a.record_path(doc_id).read_text(encoding="utf-8"))["title"] == "Donație cu uzufruct"
         found = client.post("/api/search", json={"query": "uzufructului viager"}).json()["results"]
         assert [r["document_id"] for r in found] == [doc_id]
+
+
+def test_folders_this_user_cannot_open_do_not_break_the_chooser(client):
+    # A Windows share often holds folders the NAS user may not open ($RECYCLE.BIN, other
+    # users' folders): asking whether they are archives must not fail the whole listing.
+    root = archive.current().root.parent
+    locked = root / "Privat"
+    (locked / "interior").mkdir(parents=True)
+    locked.chmod(0)
+    try:
+        if os.access(locked, os.R_OK):
+            pytest.skip("running as root: permissions are not enforced")
+        r = client.get("/api/archive/browse")
+        assert r.status_code == 200, r.text
+        folders = {f["name"]: f["is_archive"] for f in r.json()["folders"]}
+        assert folders["Privat"] is False and folders["Arhiva Notarială"] is True
+        r = client.get("/api/archive/browse", params={"root": 0, "path": "Privat"})
+        assert r.status_code == 503 and "nu poate fi citit" in r.json()["error"]["message"]
+    finally:
+        locked.chmod(0o755)

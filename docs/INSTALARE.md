@@ -211,7 +211,7 @@ rămas și nu șterge date.
    Așteptați starea **Gata** și verificați titlul și data completate automat.
 4. În **Căutare**, descrieți situația din speță în câteva cuvinte și apăsați **Caută**. Speța
    trebuie să apară în *Rezultate potrivite* și să se deschidă în dreapta.
-5. În **Setări**, jos, este afișată versiunea instalată (de exemplu *versiunea 1.2.0*).
+5. În **Setări**, jos, este afișată versiunea instalată (de exemplu *versiunea 1.2.1*).
 
 Instalarea este completă. Arătați personalului [Ghidul de utilizare](GHID-UTILIZARE.md).
 

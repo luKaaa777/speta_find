@@ -181,14 +181,36 @@ def reserve_name(directory: Path, stem: str, suffix: str) -> Path:
 # ---------------------------------------------------------------------------
 # Opening and creating archives
 
+def _exists(path: Path) -> bool:
+    """Path.exists(), but False where this user may not look (Python 3.12 raises there):
+    a Windows share often holds folders the NAS user cannot open."""
+    try:
+        return path.exists()
+    except OSError:
+        return False
+
+
+def _is_dir(path: Path) -> bool:
+    try:
+        return path.is_dir()
+    except OSError:
+        return False
+
+
+def _is_archive(path: Path) -> bool:
+    return _exists(path / META_DIR / "arhiva.json")
+
+
+NOT_WRITABLE = "Aplicația nu poate scrie în acest folder. Dacă este pe NAS, verificați că utilizatorul NAS are drept de scriere."
+
+
 def load_archive(path: Path, create: bool) -> Archive:
     meta_file = path / META_DIR / "arhiva.json"
-    if not path.is_dir():
+    if not _is_dir(path):
         raise ArchiveError("unavailable", "Folderul arhivei nu poate fi accesat. Dacă este pe NAS, verificați conexiunea.", 503)
-    if not meta_file.exists():
+    if not _exists(meta_file):
         if not create:
             raise ArchiveError("not_archive", "Acest folder nu este o arhivă.", 400)
-        meta_file.parent.mkdir(exist_ok=True)
         meta = {
             "format": FORMAT,
             "id": str(uuid.uuid4()),
@@ -196,11 +218,15 @@ def load_archive(path: Path, create: bool) -> Archive:
             "app_version": __version__,
             "embedding_model": get_settings().embedding_model,
         }
-        try:  # exclusive: if another computer created it at the same moment, use theirs
+        try:
+            meta_file.parent.mkdir(exist_ok=True)
+            # Exclusive: if another computer created it at the same moment, use theirs.
             with open(meta_file, "x", encoding="utf-8") as f:
                 json.dump(meta, f, ensure_ascii=False, indent=2)
         except FileExistsError:
             pass
+        except OSError as exc:
+            raise ArchiveError("not_writable", NOT_WRITABLE, 403) from exc
     try:
         meta = json.loads(meta_file.read_text(encoding="utf-8"))
         archive_id = str(meta["id"])
@@ -212,8 +238,11 @@ def load_archive(path: Path, create: bool) -> Archive:
             "too_new", "Această arhivă a fost creată de o versiune mai nouă a aplicației. Actualizați aplicația pentru a o deschide.", 400
         )
     archive = Archive(path, archive_id)
-    for d in (archive.records_dir, archive.vectors_dir, archive.views_dir):
-        d.mkdir(parents=True, exist_ok=True)
+    try:
+        for d in (archive.records_dir, archive.vectors_dir, archive.views_dir):
+            d.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        raise ArchiveError("not_writable", NOT_WRITABLE, 403) from exc
     return archive
 
 
@@ -456,7 +485,7 @@ def move_to_deleted(rel: str | None) -> str | None:
     if not rel:
         return None
     src = archive.original_path(rel)
-    if not src.exists():
+    if not _exists(src):
         return None
     parts = PurePosixPath(rel).parts
     stem, suffix = os.path.splitext(parts[-1])
@@ -627,13 +656,13 @@ def describe(path: Path | str | None) -> dict[str, Any] | None:
 
 def browse(root_index: int, rel: str) -> dict[str, Any]:
     path = locate(root_index, rel)
-    roots = [{"index": i, "label": label, "available": base.is_dir()} for i, (label, base) in enumerate(_roots())]
-    if root_index == 0 and not path.exists() and not rel:
+    roots = [{"index": i, "label": label, "available": _is_dir(base)} for i, (label, base) in enumerate(_roots())]
+    if root_index == 0 and not _exists(path) and not rel:
         path.mkdir(parents=True, exist_ok=True)  # the default local location
     _check_folder(root_index, path)
     try:
         folders = sorted(
-            (e.name for e in os.scandir(path) if e.is_dir() and not e.name.startswith(".") and e.name != DELETED_DIR),
+            (e.name for e in os.scandir(path) if _entry_is_dir(e) and not e.name.startswith(".") and e.name != DELETED_DIR),
             key=str.casefold,
         )
     except OSError as exc:
@@ -645,10 +674,17 @@ def browse(root_index: int, rel: str) -> dict[str, Any]:
         "path": rel,
         "parent": None if not rel else ("" if str(PurePosixPath(rel).parent) == "." else str(PurePosixPath(rel).parent)),
         "location": describe(path),
-        "is_archive": (path / META_DIR / "arhiva.json").exists(),
+        "is_archive": _is_archive(path),
         "is_current": _current is not None and _current.root == path,
-        "folders": [{"name": n, "is_archive": (path / n / META_DIR / "arhiva.json").exists()} for n in folders],
+        "folders": [{"name": n, "is_archive": _is_archive(path / n)} for n in folders],
     }
+
+
+def _entry_is_dir(entry: os.DirEntry) -> bool:
+    try:
+        return entry.is_dir()
+    except OSError:
+        return False
 
 
 def create_folder(root_index: int, rel: str, name: str) -> dict[str, Any]:
@@ -667,9 +703,9 @@ def create_folder(root_index: int, rel: str, name: str) -> dict[str, Any]:
 
 
 def _check_folder(root_index: int, path: Path) -> None:
-    if path.is_dir():
+    if _is_dir(path):
         return
-    if _roots()[root_index][1].is_dir():
+    if _is_dir(_roots()[root_index][1]):
         raise ArchiveError("not_found", "Acest folder nu (mai) există.", 404)
     raise ArchiveError("unavailable", "Această locație nu poate fi accesată. Dacă este pe NAS, verificați conexiunea.", 503)
 

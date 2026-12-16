@@ -5,6 +5,13 @@
 Formatul urmează [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/), iar numerotarea
 versiunilor urmează [Semantic Versioning](https://semver.org/lang/ro/).
 
+## 1.2.1 - 2026-12-16
+
+### Reparat
+- Alegerea folderului pe un NAS nu mai eșuează cu „Ceva nu a mers bine pe server” când un
+  folder partajat conține subfoldere pe care utilizatorul NAS nu le poate deschide. Un folder
+  în care aplicația nu poate scrie afișează acum un mesaj clar.
+
 ## 1.2.0 - 2026-12-13
 
 ### Adăugat
@@ -84,6 +91,13 @@ Prima versiune.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
+
+### 1.2.1 - 2026-12-16
+
+#### Fixed
+- Choosing a folder on a NAS no longer fails with “Ceva nu a mers bine pe server” (something
+  went wrong on the server) when a shared folder holds subfolders the NAS user cannot open. A
+  folder the app cannot write to now shows a clear message.
 
 ### 1.2.0 - 2026-12-13
 

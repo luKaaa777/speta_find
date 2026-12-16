@@ -213,7 +213,7 @@ where it stopped and deletes no data.
    **Caută** (Search). It must appear under *Rezultate potrivite* (Matches) and open on the
    right.
 5. At the bottom of **Setări** (Settings), the installed version is shown (for example
-   *versiunea 1.2.0*).
+   *versiunea 1.2.1*).
 
 The installation is complete. Show the staff the [User guide](USER-GUIDE.md).
 
