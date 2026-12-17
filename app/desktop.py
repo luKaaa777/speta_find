@@ -317,6 +317,7 @@ class Desktop:
         self.window = None
         self.tray = None
         self.quitting = False
+        self.loaded = False
 
     def run(self, storage: Path) -> None:
         import webview
@@ -325,6 +326,7 @@ class Desktop:
             APP_NAME, self.server.url, width=1280, height=860, min_size=(900, 600), text_select=True
         )
         self.window.events.closing += self._on_closing
+        self.window.events.loaded += self._on_loaded
         webview.start(private_mode=False, storage_path=str(storage), icon=str(ICON) if ICON.is_file() else None)
 
     def show(self) -> None:
@@ -332,6 +334,11 @@ class Desktop:
             self.window.show()
             self.window.restore()
         self._stop_tray()
+
+    def _on_loaded(self):
+        if not self.loaded:
+            self.loaded = True
+            log.info("Window loaded")
 
     def _on_closing(self):
         if self.quitting or jobs_left() == 0:

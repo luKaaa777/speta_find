@@ -252,6 +252,12 @@ jobs:
             Start-Sleep 1
           }
           if (-not $window) { Get-Content C:\TestDate\jurnal\aplicatie.log; throw "No window" }
+          # Wait until WebView2 has shown the page: quitting earlier aborts its start-up.
+          for ($i = 0; $i -lt 60; $i++) {
+            if (Select-String -Path C:\TestDate\jurnal\aplicatie.log -Pattern "Window loaded" -Quiet) { break }
+            Start-Sleep 1
+          }
+          if (-not (Select-String -Path C:\TestDate\jurnal\aplicatie.log -Pattern "Window loaded" -Quiet)) { Get-Content C:\TestDate\jurnal\aplicatie.log; throw "The page did not load in the window" }
           $second = Start-Process $exe -PassThru -Wait
           if ($second.ExitCode -ne 0) { throw "The second start did not hand over to the first ($($second.ExitCode))" }
           if (@(Get-Process ArhivaNotariala).Count -ne 1) { throw "Two copies are running" }
