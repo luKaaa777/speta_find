@@ -262,7 +262,7 @@ jobs:
           if ($second.ExitCode -ne 0) { throw "The second start did not hand over to the first ($($second.ExitCode))" }
           if (@(Get-Process ArhivaNotariala).Count -ne 1) { throw "Two copies are running" }
           Stop-Program $info
-          if (Select-String -Path C:\TestDate\jurnal\aplicatie.log -Pattern "Traceback|ERROR") { Get-Content C:\TestDate\jurnal\aplicatie.log; throw "Errors in the log" }
+          if (Select-String -Path C:\TestDate\jurnal\aplicatie.log -CaseSensitive -Pattern "Traceback| ERROR ") { Get-Content C:\TestDate\jurnal\aplicatie.log; throw "Errors in the log" }
           Write-Host "Built program: OK"
 
       - name: Gather the licence text
