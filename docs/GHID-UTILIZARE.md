@@ -219,10 +219,22 @@ Fila **Toate spețele** arată întreaga arhivă, câte 50 de fișiere pe pagin�
 
 - **Ordonare:** faceți clic pe titlul unei coloane (*Titlu*, *Data*, *Adăugat*, *Stare*). Un al
   doilea clic inversează ordinea.
-- **Filtrare:** lista din stânga sus arată doar fișierele cu o anumită stare (de exemplu
-  *Eșuat*).
+- **Căutare în listă:** scrieți în caseta din stânga sus un cuvânt din titlu, din numele
+  fișierului, numele unei părți, un număr de înregistrare sau o adresă. Lista se restrânge pe
+  măsură ce scrieți; literele mari și diacriticele nu contează („stefanescu” găsește
+  „Ștefănescu”). Cu mai multe cuvinte, rămân spețele care le conțin pe toate. Pentru a găsi
+  spețe după conținut, folosiți fila *Căutare*.
+- **Filtrare:** lista de lângă caseta de căutare arată doar fișierele cu o anumită stare (de
+  exemplu *Eșuat*).
 - **Deschidere:** clic pe titlu.
 - **Editează:** corectează titlul și data direct în listă.
+- **Recompletează detaliile:** modelul de limbaj ales în **Setări** citește din nou fișierul și
+  completează titlul, tipul, data și părțile. Este util după ce ați ales un model mai bun.
+  Ce ați corectat de mână (titlul, tipul, data) se păstrează. Butonul
+  **Recompletează detaliile la toate**, de sus, face același lucru pentru toate spețele gata;
+  lucrul se face în fundal, iar căutarea funcționează între timp. Dacă modelul nu răspunde
+  (de exemplu, s-a atins limita unui plan gratuit), speța își păstrează detaliile de până
+  atunci și apare un mesaj sub titlu; încercați din nou mai târziu.
 - **Reîncearcă:** procesează din nou un fișier eșuat (sau unul lăsat neterminat de alt
   calculator, vedeți [secțiunea 8](#arhiva-pe-nas-mai-multe-calculatoare)).
 - **Șterge:** scoate speța din arhivă, după confirmare. Fișierul nu este distrus: este mutat

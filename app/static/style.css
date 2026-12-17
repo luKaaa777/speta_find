@@ -67,6 +67,7 @@ input:focus, select:focus, button:focus-visible, .card:focus-visible { outline: 
 .note { color: var(--warn); margin: 6px 0; }
 .banner { background: var(--error-bg); border: 1px solid var(--error-line); padding: 8px 12px; border-radius: 6px; margin: 0 16px 8px; }
 .model-banner { margin: 8px 16px 0; }
+.info-banner { background: var(--ok-bg); color: var(--ok); padding: 8px 12px; border-radius: 6px; margin: 0 0 8px; }
 .notice { background: var(--notice-bg); border: 1px solid var(--notice-line); padding: 8px 10px; border-radius: 6px; font-size: 14px; }
 .tag { background: var(--tag-bg); border-radius: 4px; padding: 1px 7px; font-size: 13px; }
 
@@ -155,6 +156,7 @@ input:focus, select:focus, button:focus-visible, .card:focus-visible { outline: 
 /* All documents */
 .filters { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; }
 .filters #docs-range { margin-left: auto; }
+.filters #docs-search { flex: 1; min-width: 200px; max-width: 420px; }
 table.docs { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 .docs th, .docs td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; font-size: 14px; }
 .docs th { font-size: 13px; color: var(--muted); font-weight: 600; white-space: nowrap; user-select: none; }

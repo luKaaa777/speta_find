@@ -86,7 +86,7 @@ queue and searches use keywords only.
 - it starts Ollama (`ollama serve`) if it is installed but not running, and downloads the default
   model when none is installed.
 
-**Updates** (`app/updater.py`): once a day the program reads GitHub's latest release. Each release
+**Updates** (`app/updater.py`): every 12 hours the program reads GitHub's latest release. Each release
 carries `actualizare.json` (version, installer name, size, SHA-256) and its Ed25519 signature
 `actualizare.json.sig`; the public key is in `app/updater.py`. The installer is downloaded only if
 the signature is valid and the version is newer, kept only if its size and SHA-256 match, checked
@@ -195,9 +195,14 @@ independent files, one set per speță, and every computer has its own SQLite da
   `details = 'pending'` and a `details` job (with the text the model reads, in `jobs.payload`),
   run by the second thread: the model fills in the title, type, date and parties, then the
   record is published again. On a computer without a graphics card the model call takes most
-  of the time; this way the next document is processed meanwhile. What staff corrected in the
-  meantime (title, type, date) is kept. `details` jobs wait while a search runs or the model is
-  being downloaded.
+  of the time; this way the next document is processed meanwhile. What staff corrected by hand
+  stays: title and type are noted in `documents.edited` (and in the folder's record), the date
+  through `date_source = 'manual'`. When the model gives no answer, the document keeps its
+  details. `details` jobs wait while a search runs or the model is being downloaded.
+- **Filling in the details again** (`POST /api/documents/{id}/details`, or
+  `POST /api/documents/details` for every ready document) queues a `details` job again. The
+  model's text is rebuilt from the chunks kept for searching (overlaps removed), so the file is
+  not processed again.
 - **The details call.** The fixed instructions (including the type list and an example answer)
   come first and are the same for every document, so Ollama can reuse them between calls; the
   answer is compact JSON on one line (about half the tokens of indented JSON). The log shows how
@@ -372,10 +377,12 @@ All routes answer local requests only (section 5).
 | `GET /api/health` | Status: version, number of documents and chunks, model provider, whether an archive is open |
 | `GET /api/session` | Version and document types (no longer used by the interface) |
 | `POST /api/documents` | Upload (multipart `files[]`; optional `on_duplicate` = `refuse` / `keep` / `replace` and `replace_id`) |
-| `GET /api/documents` | Paginated list (`status`, `doc_type`, `page`, `page_size`, `sort`, `order`) |
+| `GET /api/documents` | Paginated list (`status`, `doc_type`, `page`, `page_size`, `sort`, `order`, `q`: words looked for in the title, file name, parties, numbers and addresses, ignoring diacritics) |
 | `GET /api/documents/{id}` | One document |
 | `PATCH /api/documents/{id}` | Edit `title`, `document_date` (and `doc_type`, unused by the interface) |
 | `DELETE /api/documents/{id}` | Delete: the file moves to `Șterse/`, the record and derived data are removed |
+| `POST /api/documents/{id}/details` | The language model reads the document again (hand corrections stay) |
+| `POST /api/documents/details` | The same, for every ready document; answers with `queued` |
 | `POST /api/documents/{id}/retry` | Reprocess a failed document, or one another computer left unfinished (`can_retry`) |
 | `GET /api/archive` | The open archive: location, number of documents, current error, locations |
 | `GET /api/archive/browse` | A folder's content (`root`, `path`): subfolders, and whether they are archives |

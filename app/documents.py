@@ -13,7 +13,7 @@ from typing import Any
 
 from . import archive, storage
 from .config import get_settings
-from .db import get_conn, now_iso, transaction
+from .db import fold, get_conn, now_iso, transaction
 
 LIST_SORTS = {"title", "doc_type", "document_date", "uploaded_at", "status"}
 
@@ -38,7 +38,7 @@ def _row_to_dict(row: sqlite3.Row) -> dict[str, Any]:
     local_job = bool(d.pop("local_job", False))
     # Failed, or left half-done by another computer long ago (see retry_document).
     d["can_retry"] = d["status"] == "failed" or (not local_job and archive.is_stale(d))
-    for key in ("parties", "addresses", "reference_numbers"):
+    for key in ("parties", "addresses", "reference_numbers", "edited"):
         try:
             d[key] = json.loads(d[key]) if d.get(key) else []
         except json.JSONDecodeError:
@@ -166,6 +166,10 @@ def get_document(doc_id: str) -> dict[str, Any]:
     return _row_to_dict(row)
 
 
+# What the search box of the documents list looks in.
+SEARCH_FIELDS = ("title", "original_filename", "parties", "reference_numbers", "addresses", "file_path")
+
+
 def list_documents(
     status: str | None = None,
     doc_type: str | None = None,
@@ -173,7 +177,11 @@ def list_documents(
     page_size: int = 50,
     sort: str = "document_date",
     order: str = "desc",
+    q: str | None = None,
 ) -> dict[str, Any]:
+    """One page of the documents list. `q` keeps the documents whose title, file name,
+    parties, reference numbers or addresses contain every word of it, ignoring case and
+    diacritics."""
     page = max(1, page)
     page_size = min(max(1, page_size), 500)
     if sort not in LIST_SORTS:
@@ -186,6 +194,10 @@ def list_documents(
     if doc_type:
         where.append("doc_type = ?")
         params.append(doc_type)
+    haystack = " || ' ' || ".join(f"coalesce({f}, '')" for f in SEARCH_FIELDS)
+    for word in fold(q or "").split()[:10]:
+        where.append(f"instr(fold({haystack}), ?) > 0")
+        params.append(word)
     clause = f"WHERE {' AND '.join(where)}" if where else ""
     # Empty values always go last, whichever direction is chosen.
     order_by = f"({sort} IS NULL OR {sort} = '') ASC, {sort} COLLATE NOCASE {direction}, uploaded_at DESC"
@@ -208,20 +220,25 @@ DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 def update_document(doc_id: str, changes: dict[str, Any]) -> dict[str, Any]:
     settings = get_settings()
-    get_document(doc_id)  # 404 if missing
+    doc = get_document(doc_id)  # 404 if missing
     sets: list[str] = []
     params: list[Any] = []
+    edited = set(doc["edited"])
     if "title" in changes and changes["title"] is not None:
         title = str(changes["title"]).strip()
         if not title:
             raise DocumentError("invalid_title", "Titlul nu poate fi gol.")
         sets.append("title = ?")
         params.append(title[:300])
+        if title[:300] != doc["title"]:
+            edited.add("title")
     if "doc_type" in changes and changes["doc_type"] is not None:
         if changes["doc_type"] not in settings.doc_types:
             raise DocumentError("invalid_type", "Vă rugăm să alegeți unul dintre tipurile de documente din listă.")
         sets.append("doc_type = ?")
         params.append(changes["doc_type"])
+        if changes["doc_type"] != doc["doc_type"]:
+            edited.add("doc_type")
     if "document_date" in changes:
         value = changes["document_date"]
         if value in (None, ""):
@@ -239,6 +256,9 @@ def update_document(doc_id: str, changes: dict[str, Any]) -> dict[str, Any]:
         sets.append("date_source = 'manual'")
     if not sets:
         raise DocumentError("nothing_to_change", "Nu era nimic de modificat.")
+    # Kept when the language model reads the document again (see redo_details).
+    sets.append("edited = ?")
+    params.append(json.dumps(sorted(edited)))
     sets.append("updated_at = ?")
     params.append(now_iso())
     with archive.lock():
@@ -272,6 +292,58 @@ def retry_document(doc_id: str) -> dict[str, Any]:
     queued = get_document(doc_id)
     notify_worker()
     return queued
+
+
+def _redo_error(doc: dict[str, Any]) -> str | None:
+    """Why the language model cannot read this document again now, if it cannot."""
+    if doc["status"] != "ready":
+        return "Detaliile se pot recompleta doar pentru documentele gata de căutare."
+    if doc.get("details") == "pending":
+        return "Detaliile acestui document se completează deja."
+    return None
+
+
+def _llm_or_error() -> None:
+    from .llm import get_llm
+
+    if get_llm().provider == "off":
+        raise DocumentError(
+            "no_model",
+            "Nu este ales niciun model de limbaj. Alegeți unul în Setări, apoi încercați din nou.",
+            409,
+        )
+
+
+def redo_details(doc_id: str) -> dict[str, Any]:
+    """Have the language model read a document again for its title, type, date and parties
+    (after switching to a better model, say). What staff changed by hand stays as they set it."""
+    _llm_or_error()
+    if (reason := _redo_error(get_document(doc_id))) is not None:
+        raise DocumentError("cannot_redo", reason, 409)
+    from .ingest.worker import notify_worker, queue_details
+
+    if not queue_details([doc_id]):
+        raise DocumentError("cannot_redo", "Acest document nu mai poate fi citit din nou acum.", 409)
+    queued = get_document(doc_id)
+    notify_worker()
+    return queued
+
+
+def redo_all_details() -> dict[str, Any]:
+    """redo_details for every document that is ready. Returns how many were queued."""
+    _llm_or_error()
+    from .ingest.worker import notify_worker, queue_details
+
+    with get_conn() as conn:
+        ids = [
+            r[0]
+            for r in conn.execute(
+                "SELECT id FROM documents WHERE status = 'ready' AND details IS NOT 'pending' ORDER BY uploaded_at"
+            )
+        ]
+    count = queue_details(ids)
+    notify_worker()
+    return {"queued": count}
 
 
 def delete_document(doc_id: str) -> None:

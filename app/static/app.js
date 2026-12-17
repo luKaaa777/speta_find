@@ -5,7 +5,7 @@ const $ = (sel) => document.querySelector(sel);
 
 const state = {
   activeTab: "search",
-  docs: { page: 1, pageSize: 50, sort: "document_date", order: "desc", status: "" },
+  docs: { page: 1, pageSize: 50, sort: "document_date", order: "desc", status: "", q: "" },
   docsTimer: null,
   uploads: [], // {key, name, status, id?, doc?, message?, existingId?}
 };
@@ -663,13 +663,24 @@ function stopDocsTimer() {
   state.docsTimer = null;
 }
 
+function docsParams() {
+  const d = state.docs;
+  const params = new URLSearchParams({ page: d.page, page_size: d.pageSize, sort: d.sort, order: d.order });
+  if (d.status) params.set("status", d.status);
+  if (d.q.trim()) params.set("q", d.q.trim());
+  return params.toString();
+}
+
 async function loadDocs() {
   stopDocsTimer();
   const d = state.docs;
   const params = new URLSearchParams({ page: d.page, page_size: d.pageSize, sort: d.sort, order: d.order });
   if (d.status) params.set("status", d.status);
+  if (d.q.trim()) params.set("q", d.q.trim());
+  const asked = params.toString();
   try {
     const data = await api("GET", `/api/documents?${params}`);
+    if (asked !== docsParams()) return; // the search changed meanwhile: a newer answer is coming
     showError($("#docs-error"), "");
     renderDocs(data);
     // Refresh while anything is still being processed.
@@ -684,6 +695,7 @@ async function loadDocs() {
 function renderDocs(data) {
   const body = $("#docs-body");
   body.replaceChildren(...data.items.map(docRow));
+  $("#docs-empty").textContent = state.docs.q.trim() || state.docs.status ? S.docs.noMatch : S.docs.empty;
   show($("#docs-empty"), data.total === 0);
   const from = data.total ? (data.page - 1) * data.page_size + 1 : 0;
   const to = Math.min(data.page * data.page_size, data.total);
@@ -724,6 +736,22 @@ function docRow(doc) {
           onclick: async () => {
             try {
               await api("POST", `/api/documents/${doc.id}/retry`);
+              loadDocs();
+            } catch (err) {
+              showError($("#docs-error"), err.message);
+            }
+          },
+        })
+      : null,
+    doc.status === "ready" && doc.details !== "pending"
+      ? el("button", {
+          class: "link",
+          type: "button",
+          text: S.docs.redo,
+          title: S.docs.redoTitle,
+          onclick: async () => {
+            try {
+              await api("POST", `/api/documents/${doc.id}/details`);
               loadDocs();
             } catch (err) {
               showError($("#docs-error"), err.message);
@@ -784,6 +812,29 @@ document.querySelectorAll("th[data-sort]").forEach((th) =>
   })
 );
 $("#filter-status").addEventListener("change", (e) => { state.docs.status = e.target.value; state.docs.page = 1; loadDocs(); });
+let docsSearchTimer = null;
+$("#docs-search").addEventListener("input", (e) => {
+  clearTimeout(docsSearchTimer);
+  docsSearchTimer = setTimeout(() => {
+    state.docs.q = e.target.value;
+    state.docs.page = 1;
+    loadDocs();
+  }, 250);
+});
+$("#docs-redo-all").addEventListener("click", async () => {
+  if (!confirm(S.docs.confirmRedoAll)) return;
+  const message = $("#docs-message");
+  try {
+    const r = await api("POST", "/api/documents/details");
+    showError($("#docs-error"), "");
+    message.textContent = r.queued ? t("docs.redoQueued", { count: r.queued }) : S.docs.redoNone;
+    show(message, true);
+    loadDocs();
+  } catch (err) {
+    show(message, false);
+    showError($("#docs-error"), err.message);
+  }
+});
 $("#docs-prev").addEventListener("click", () => { state.docs.page -= 1; loadDocs(); });
 $("#docs-next").addEventListener("click", () => { state.docs.page += 1; loadDocs(); });
 

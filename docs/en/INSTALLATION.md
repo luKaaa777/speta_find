@@ -56,7 +56,7 @@ it or the archive folder: a new installation uses them again.
 **First start.** The search model (1.1 GB, once) and the language model (about 3 GB) are
 downloaded; a band under the menu shows the progress. Keyword search works at once.
 
-**Updates.** Once a day the program checks the versions published on GitHub, downloads a new one
+**Updates.** Every 12 hours the program checks the versions published on GitHub, downloads a new one
 in the background and installs it at the next start, with a progress window. Only versions signed
 by the author are accepted (the program checks the key). Turn them off in **Setări › Actualizări**
 (Settings › Updates) or with `ACTUALIZARI_AUTOMATE=0` in `.env`.

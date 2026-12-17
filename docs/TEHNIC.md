@@ -86,7 +86,7 @@ folosește doar cuvintele.
 - pornește Ollama (`ollama serve`) dacă este instalat, dar nu rulează, și descarcă modelul
   implicit dacă nu este instalat niciun model.
 
-**Actualizări** (`app/updater.py`): o dată pe zi, programul citește ultima versiune de pe GitHub.
+**Actualizări** (`app/updater.py`): la fiecare 12 ore, programul citește ultima versiune de pe GitHub.
 Fiecare versiune are `actualizare.json` (versiunea, numele programului de instalare, mărimea,
 SHA-256) și semnătura lui Ed25519, `actualizare.json.sig`; cheia publică este în `app/updater.py`.
 Programul de instalare este descărcat doar dacă semnătura este validă și versiunea este mai nouă,
@@ -200,8 +200,14 @@ date SQLite (`DATA_DIR/app.db`), o copie de lucru reconstruită din folder.
   `jobs.payload`), rulată de al doilea fir: modelul completează titlul, tipul, data și părțile,
   apoi înregistrarea este publicată din nou. Pe un calculator fără placă grafică, apelul
   modelului ocupă cea mai mare parte a timpului; așa, documentul următor este procesat între
-  timp. Ce a corectat personalul între timp (titlul, tipul, data) rămâne. Sarcinile `details`
-  așteaptă cât timp rulează o căutare sau se descarcă modelul.
+  timp. Ce a corectat personalul de mână rămâne: titlul și tipul sunt notate în
+  `documents.edited` (și în înregistrarea din folder), data prin `date_source = 'manual'`. Dacă
+  modelul nu răspunde, documentul își păstrează detaliile. Sarcinile `details` așteaptă cât
+  timp rulează o căutare sau se descarcă modelul.
+- **Recompletarea detaliilor** (`POST /api/documents/{id}/details`, sau
+  `POST /api/documents/details` pentru toate documentele gata) pune din nou o sarcină
+  `details`. Textul pentru model este refăcut din fragmentele păstrate pentru căutare
+  (suprapunerile sunt eliminate), deci fișierul nu este procesat din nou.
 - **Apelul pentru detalii.** Instrucțiunile fixe (inclusiv lista de tipuri și un exemplu de
   răspuns) sunt la început și identice pentru toate documentele, ca Ollama să le refolosească
   între apeluri; răspunsul este JSON compact, pe un rând (aproximativ jumătate din tokenii unui
@@ -378,10 +384,12 @@ Toate rutele răspund doar cererilor locale (secțiunea 5).
 | `GET /api/health` | Starea: versiune, număr de documente și fragmente, furnizorul modelului, dacă o arhivă este deschisă |
 | `GET /api/session` | Versiunea și tipurile de documente (interfața nu le mai folosește) |
 | `POST /api/documents` | Încărcare (multipart `files[]`; opțional `on_duplicate` = `refuse` / `keep` / `replace` și `replace_id`) |
-| `GET /api/documents` | Listă paginată (`status`, `doc_type`, `page`, `page_size`, `sort`, `order`) |
+| `GET /api/documents` | Listă paginată (`status`, `doc_type`, `page`, `page_size`, `sort`, `order`, `q`: cuvinte căutate în titlu, numele fișierului, părți, numere și adrese, fără diacritice) |
 | `GET /api/documents/{id}` | Un document |
 | `PATCH /api/documents/{id}` | Editare: `title`, `document_date` (și `doc_type`, nefolosit de interfață) |
 | `DELETE /api/documents/{id}` | Ștergere: fișierul este mutat în `Șterse/`, înregistrarea și datele derivate sunt șterse |
+| `POST /api/documents/{id}/details` | Modelul de limbaj citește din nou documentul (corecturile manuale rămân) |
+| `POST /api/documents/details` | La fel, pentru toate documentele gata; răspunde cu `queued` |
 | `POST /api/documents/{id}/retry` | Reprocesarea unui document eșuat sau a unuia lăsat neterminat de alt calculator (`can_retry`) |
 | `GET /api/archive` | Arhiva deschisă: locul, numărul de documente, eroarea curentă, locațiile |
 | `GET /api/archive/browse` | Conținutul unui folder (`root`, `path`): subfoldere, dacă sunt arhive |

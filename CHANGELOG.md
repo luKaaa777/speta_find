@@ -5,6 +5,21 @@
 Formatul urmează [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/), iar numerotarea
 versiunilor urmează [Semantic Versioning](https://semver.org/lang/ro/).
 
+## 1.4.0 - 2026-12-17
+
+### Adăugat
+- **Căutare în lista „Toate spețele”.** O casetă de căutare restrânge lista după titlu, numele
+  fișierului, părți, numere de înregistrare și adrese, fără să conteze literele mari și
+  diacriticele.
+- **Recompletează detaliile**, pentru o speță sau pentru toate: modelul de limbaj citește din
+  nou fișierele și completează titlul, tipul, data și părțile (de exemplu după alegerea unui
+  model mai bun). Corecturile făcute de mână se păstrează; fișierele nu sunt procesate din nou.
+
+### Modificat
+- Programul verifică dacă există actualizări la fiecare 12 ore, nu o dată pe zi.
+- Când modelul de limbaj nu răspunde (de exemplu la limita unui plan gratuit), speța își
+  păstrează detaliile pe care le avea.
+
 ## 1.3.3 - 2026-12-17
 
 ### Modificat
@@ -129,6 +144,21 @@ Prima versiune.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
+
+### 1.4.0 - 2026-12-17
+
+#### Added
+- **Search in the "Toate spețele" (All spețe) list.** A search box narrows the list by title,
+  file name, parties, registration numbers and addresses, ignoring capitals and diacritics.
+- **Recompletează detaliile** (Fill in the details again), for one speță or for all: the
+  language model reads the files again and fills in the title, type, date and parties (after
+  choosing a better model, say). Corrections made by hand stay; the files are not processed
+  again.
+
+#### Changed
+- The program checks for updates every 12 hours instead of once a day.
+- When the language model does not answer (a free plan's limit, say), the speță keeps the
+  details it had.
 
 ### 1.3.3 - 2026-12-17
 

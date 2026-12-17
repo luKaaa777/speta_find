@@ -84,12 +84,15 @@
     <!-- All documents -->
     <section id="tab-all" class="tab" hidden>
       <div class="filters">
+        <input id="docs-search" type="search" autocomplete="off" data-i18n-placeholder="docs.searchPlaceholder">
         <select id="filter-status"></select>
+        <button id="docs-redo-all" class="small" type="button" data-i18n="docs.redoAll"></button>
         <span id="docs-range" class="muted"></span>
         <button id="docs-prev" class="link" data-i18n="docs.prev"></button>
         <button id="docs-next" class="link" data-i18n="docs.next"></button>
       </div>
       <p id="docs-error" class="error banner" hidden></p>
+      <p id="docs-message" class="info-banner" hidden></p>
       <table class="docs">
         <thead>
           <tr>
@@ -102,7 +105,7 @@
         </thead>
         <tbody id="docs-body"></tbody>
       </table>
-      <p id="docs-empty" class="muted" data-i18n="docs.empty" hidden></p>
+      <p id="docs-empty" class="muted" hidden></p>
     </section>
 
     <!-- Settings -->

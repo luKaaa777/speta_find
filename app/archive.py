@@ -62,8 +62,9 @@ RESERVED_NAMES = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10))
 RECORD_FIELDS = (
     "id", "file_path", "original_filename", "mime_type", "sha256", "size_bytes", "page_count",
     "title", "doc_type", "document_date", "date_source", "parties", "addresses",
-    "reference_numbers", "status", "error", "uploaded_at", "updated_at", "details",
+    "reference_numbers", "status", "error", "uploaded_at", "updated_at", "details", "edited",
 )
+EDITABLE = ("title", "doc_type")  # details staff can change by hand, besides the date
 LIST_FIELDS = ("parties", "addresses", "reference_numbers")
 STATUSES = ("queued", "processing", "ready", "failed")
 DATE_SOURCES = ("llm", "regex", "upload", "manual")
@@ -354,7 +355,7 @@ def _forget_local() -> None:
 
 def record_from_row(row: dict[str, Any], chunks: list[dict[str, Any]]) -> dict[str, Any]:
     rec = {k: row.get(k) for k in RECORD_FIELDS}
-    for key in LIST_FIELDS:
+    for key in (*LIST_FIELDS, "edited"):
         value = rec.get(key)
         if isinstance(value, str):
             try:
@@ -423,6 +424,7 @@ def _clean_record(rec: dict[str, Any], doc_id: str) -> dict[str, Any] | None:
         "uploaded_at": text("uploaded_at", 40) or now_iso(),
         "updated_at": text("updated_at", 40) or now_iso(),
         "details": "pending" if rec.get("details") == "pending" else None,
+        "edited": json.dumps([f for f in EDITABLE if f in (rec.get("edited") or [])]) if isinstance(rec.get("edited"), list) else None,
         "embedding_model": rec.get("embedding_model"),
         "chunks": chunks,
     }

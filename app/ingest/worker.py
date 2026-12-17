@@ -26,10 +26,10 @@ from ..db import get_conn, now_iso, transaction
 from ..embeddings import ModelUnavailable, get_embedder, get_index, to_blob
 from ..llm import get_llm
 from . import IngestError
-from .chunk import chunk_pages
+from .chunk import CHUNK_OVERLAP, chunk_pages
 from .convert import docx_text, make_view_pdf
 from .extract import extract_pages, scanned_pages
-from .metadata import document_text, metadata_from_text, quick_metadata, title_from_filename
+from .metadata import document_text, metadata_from_text, quick_metadata
 from .ocr import run_ocr
 
 log = logging.getLogger(__name__)
@@ -149,16 +149,71 @@ def ingest_document(doc_id: str, job_id: int | None = None) -> None:
         _wake_details.set()
 
 
+def _join_overlapping(pieces: list[str]) -> str:
+    """A page's text again from its chunks, which overlap (see chunk.split_text)."""
+    text = ""
+    for piece in pieces:
+        overlap = next(
+            (n for n in range(min(len(text), len(piece), CHUNK_OVERLAP + 60), 0, -1) if text.endswith(piece[:n])),
+            0,
+        )
+        text = f"{text} {piece[overlap:]}" if text and not overlap else text + piece[overlap:]
+    return text
+
+
+def stored_text(doc_id: str) -> str:
+    """What the language model reads, made again from the text kept for searching, so a
+    document can be read again without its file being processed again."""
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT page, text FROM chunks WHERE document_id = ? ORDER BY chunk_index", (doc_id,)
+        ).fetchall()
+    by_page: dict[int, list[str]] = {}
+    for row in rows:
+        by_page.setdefault(row["page"], []).append(row["text"])
+    if not by_page:
+        return ""
+    pages = [_join_overlapping(by_page.get(n, [])) for n in range(1, max(by_page) + 1)]
+    return document_text(pages)
+
+
+def queue_details(doc_ids: list[str]) -> int:
+    """Queue the language model's reading of documents that are ready (again: after a
+    better model was chosen, say). Each shows as "details pending" here and on the other
+    computers until it is done. Returns how many were queued."""
+    count = 0
+    for doc_id in doc_ids:
+        text = stored_text(doc_id)
+        if not text.strip():
+            continue
+        with archive.lock():
+            with get_conn() as conn, transaction(conn):
+                changed = conn.execute(
+                    "UPDATE documents SET details = 'pending', updated_at = ? WHERE id = ?"
+                    " AND status = 'ready' AND details IS NOT 'pending'",
+                    (now_iso(), doc_id),
+                ).rowcount
+                if changed:
+                    conn.execute(
+                        "INSERT INTO jobs (document_id, state, kind, payload, created_at) VALUES (?, 'queued', 'details', ?, ?)",
+                        (doc_id, text, now_iso()),
+                    )
+            if changed:
+                archive.publish(doc_id)
+                count += 1
+    return count
+
+
 def fill_details(doc_id: str, text: str, job_id: int | None = None) -> None:
     """The language model's details for a document that is already ready. Whatever staff
-    changed in the meantime stays as they set it."""
+    changed by hand stays as they set it, and when the model gives no answer (a free
+    plan's limit, say) the details the document has are kept."""
     with get_conn() as conn:
         row = conn.execute("SELECT original_filename, uploaded_at FROM documents WHERE id = ?", (doc_id,)).fetchone()
     if row is None:
         raise DocumentGone(doc_id)
     started = time.perf_counter()
     meta = metadata_from_text(text, row["original_filename"], row["uploaded_at"])
-    quick_title = title_from_filename(row["original_filename"])
     with archive.lock():
         with get_conn() as conn:
             doc = conn.execute("SELECT * FROM documents WHERE id = ?", (doc_id,)).fetchone()
@@ -168,21 +223,28 @@ def fill_details(doc_id: str, text: str, job_id: int | None = None) -> None:
             with get_conn() as conn:
                 conn.execute("UPDATE jobs SET state = 'done', payload = NULL, finished_at = ? WHERE id = ?", (now_iso(), job_id))
             return
-        date, source = meta.document_date, meta.date_source
-        if doc["date_source"] == "manual":
-            date, source = doc["document_date"], "manual"
-        changes = {
-            "title": meta.title if doc["title"] in (None, quick_title) else doc["title"],
-            "doc_type": meta.doc_type if doc["doc_type"] in (None, "other") else doc["doc_type"],
-            "document_date": date,
-            "date_source": source,
-            "parties": json.dumps(meta.parties, ensure_ascii=False),
-            "addresses": json.dumps(meta.addresses, ensure_ascii=False),
-            "reference_numbers": json.dumps(meta.reference_numbers, ensure_ascii=False),
-            "error": meta.warning,
-            "details": None,
-            "updated_at": now_iso(),
-        }
+        try:
+            edited = set(json.loads(doc["edited"] or "[]"))
+        except (TypeError, ValueError):
+            edited = set()
+        if meta.warning:  # no answer from the model: keep what the document has
+            changes = {"error": meta.warning, "details": None, "updated_at": now_iso()}
+        else:
+            date, source = meta.document_date, meta.date_source
+            if doc["date_source"] == "manual":
+                date, source = doc["document_date"], "manual"
+            changes = {
+                "title": doc["title"] if "title" in edited else meta.title,
+                "doc_type": doc["doc_type"] if "doc_type" in edited else meta.doc_type,
+                "document_date": date,
+                "date_source": source,
+                "parties": json.dumps(meta.parties, ensure_ascii=False),
+                "addresses": json.dumps(meta.addresses, ensure_ascii=False),
+                "reference_numbers": json.dumps(meta.reference_numbers, ensure_ascii=False),
+                "error": None,
+                "details": None,
+                "updated_at": now_iso(),
+            }
         # The folder's record first, then this computer's index together with the job: once
         # the document shows as done here, the folder has it and no job is left running.
         # Staff edits wait for the archive lock, so none can come in between.

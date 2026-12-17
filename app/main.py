@@ -257,8 +257,9 @@ def list_docs(
     page_size: int = 50,
     sort: str = "document_date",
     order: str = "desc",
+    q: str | None = None,
 ):
-    return documents.list_documents(status, doc_type, page, page_size, sort, order)
+    return documents.list_documents(status, doc_type, page, page_size, sort, order, q)
 
 
 @api.get("/documents/{doc_id}")
@@ -275,6 +276,16 @@ class PatchBody(BaseModel):
 @api.patch("/documents/{doc_id}")
 def patch_doc(doc_id: str, body: PatchBody):
     return documents.update_document(doc_id, body.model_dump(exclude_unset=True))
+
+
+@api.post("/documents/details")
+def redo_all_details():
+    return documents.redo_all_details()
+
+
+@api.post("/documents/{doc_id}/details")
+def redo_details(doc_id: str):
+    return documents.redo_details(doc_id)
 
 
 @api.post("/documents/{doc_id}/retry")

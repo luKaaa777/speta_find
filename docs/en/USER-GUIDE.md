@@ -229,10 +229,22 @@ The **Toate spețele** (All spețe) tab shows the whole archive, 50 files per pa
 
 - **Sorting:** click a column heading (*Titlu* (Title), *Data* (Date), *Adăugat* (Added),
   *Stare* (Status)). A second click reverses the order.
-- **Filtering:** the list at the top left shows only files with a given status (for example
-  *Eșuat* (Failed)).
+- **Searching the list:** type in the box at the top left a word from the title, the file
+  name, a party's name, a registration number or an address. The list narrows as you type;
+  capitals and diacritics do not matter ("stefanescu" finds "Ștefănescu"). With several words,
+  the spețe that contain all of them remain. To find spețe by their content, use the
+  *Căutare* (Search) tab.
+- **Filtering:** the list next to the search box shows only files with a given status (for
+  example *Eșuat* (Failed)).
 - **Opening:** click the title.
 - **Editează** (Edit): corrects the title and date right in the list.
+- **Recompletează detaliile** (Fill in the details again): the language model chosen in
+  **Setări** (Settings) reads the file again and fills in the title, type, date and parties.
+  This is useful after choosing a better model. What you corrected by hand (title, type, date)
+  stays. The **Recompletează detaliile la toate** (… for all) button at the top does the same
+  for every ready speță; the work happens in the background and search keeps working
+  meanwhile. If the model does not answer (a free plan's limit was reached, say), the speță
+  keeps the details it had and a message appears under its title; try again later.
 - **Reîncearcă** (Retry): processes a failed file again (or one another computer left
   unfinished, see [section 8](#the-archive-on-a-nas-several-computers)).
 - **Șterge** (Delete): takes the speță out of the archive, after confirmation. The file is not

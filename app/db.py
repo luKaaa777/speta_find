@@ -8,6 +8,7 @@ the language model settings (with any API key), the search history and the job q
 from __future__ import annotations
 
 import sqlite3
+import unicodedata
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from typing import Iterator
@@ -35,7 +36,8 @@ CREATE TABLE IF NOT EXISTS documents (
   updated_at        TEXT NOT NULL,
   file_path         TEXT,           -- the original, relative to the archive folder
   record_sig        TEXT,           -- size and time of the record in the folder last read
-  details           TEXT            -- 'pending' while the language model's details are still to come
+  details           TEXT,           -- 'pending' while the language model's details are still to come
+  edited            TEXT            -- JSON list of the details staff changed by hand (title, doc_type)
 );
 CREATE INDEX IF NOT EXISTS idx_documents_date ON documents(document_date DESC);
 CREATE INDEX IF NOT EXISTS idx_documents_sha ON documents(sha256);
@@ -109,7 +111,16 @@ def connect() -> sqlite3.Connection:
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute("PRAGMA journal_mode = WAL")
     conn.execute("PRAGMA busy_timeout = 30000")
+    conn.create_function("fold", 1, fold, deterministic=True)
     return conn
+
+
+def fold(value: str | None) -> str:
+    """Lower case without diacritics, so "Ștefan" is found by "stefan" (used in SQL as fold())."""
+    if not value:
+        return ""
+    text = unicodedata.normalize("NFKD", str(value).casefold())
+    return "".join(c for c in text if not unicodedata.combining(c))
 
 
 @contextmanager
@@ -144,7 +155,7 @@ def init_db() -> None:
 def _add_columns(conn: sqlite3.Connection) -> None:
     """Columns added after the first version."""
     have = {r["name"] for r in conn.execute("PRAGMA table_info('documents')")}
-    for name in ("file_path", "record_sig", "details"):
+    for name in ("file_path", "record_sig", "details", "edited"):
         if name not in have:
             conn.execute(f"ALTER TABLE documents ADD COLUMN {name} TEXT")
     have = {r["name"] for r in conn.execute("PRAGMA table_info('jobs')")}

@@ -54,7 +54,7 @@ fișierul `.env` din ele sau folderul arhivei: o nouă instalare le folosește d
 **Prima pornire.** Se descarcă modelul de căutare (1,1 GB, o singură dată) și modelul de limbaj
 (aproximativ 3 GB); o bandă sub meniu arată progresul. Căutarea după cuvinte funcționează imediat.
 
-**Actualizări.** Programul verifică o dată pe zi versiunile publicate pe GitHub, descarcă în
+**Actualizări.** Programul verifică la fiecare 12 ore versiunile publicate pe GitHub, descarcă în
 fundal una nouă și o instalează la următoarea pornire, cu o fereastră de progres. Sunt
 acceptate doar versiunile semnate de autor (cheia este verificată de program). Se opresc din
 **Setări › Actualizări** sau cu `ACTUALIZARI_AUTOMATE=0` în `.env`.

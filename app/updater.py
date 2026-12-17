@@ -1,6 +1,6 @@
 """Automatic updates for the desktop program.
 
-Once a day the program asks GitHub for the latest release. A release carries the installer
+Every 12 hours the program asks GitHub for the latest release. A release carries the installer
 and `actualizare.json`, a small file naming the version, the installer and its SHA-256,
 signed with the publisher's Ed25519 key (`actualizare.json.sig`). Only the publisher has
 the private key; the public key is below. An update is used only when the signature is
@@ -35,7 +35,7 @@ REPO = "luKaaa777/speta_find"
 LATEST_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
 MANIFEST = "actualizare.json"
 SIGNATURE = MANIFEST + ".sig"
-CHECK_EVERY = 24 * 3600
+CHECK_EVERY = 12 * 3600
 # Ed25519 public key of the publisher (raw 32 bytes, base64). The private key never leaves
 # the publisher's computer; installer/publica.py signs each release with it.
 PUBLIC_KEY = "XCx3l67ayr94V5Ts3zeGEpzqGXrJr7cVp4XqDwLB6XA="
@@ -222,7 +222,7 @@ def _remove_tree(path: Path) -> None:
 
 
 def check_in_background(data: Path) -> None:
-    """Started with the program: check now and then once a day, unless turned off."""
+    """Started with the program: check now and then every 12 hours, unless turned off."""
     time.sleep(20)  # let the window and the models come up first
     while True:
         prefs = preferences(data)
