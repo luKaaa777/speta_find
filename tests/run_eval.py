@@ -69,7 +69,7 @@ def main() -> int:
     print(f"Data folder: {settings.data_dir}  Model: {'none' if args.retrieval_only else label.get(llm.provider, 'off')}")
     import_folder.main([str(fixtures)])
 
-    manifest = json.loads((fixtures / "manifest.json").read_text())
+    manifest = json.loads((fixtures / "manifest.json").read_text(encoding="utf-8"))
     with get_conn() as conn:
         rows = conn.execute("SELECT id, original_filename, status, document_date, date_source, doc_type FROM documents").fetchall()
     by_name = {r["original_filename"]: r for r in rows}
@@ -91,7 +91,7 @@ def main() -> int:
     print(f"  ready: {ready}/{len(manifest)}   dates right: {right}/{len(manifest)} (target {date_target})")
 
     # Searches
-    queries = json.loads(Path(args.queries).read_text())
+    queries = json.loads(Path(args.queries).read_text(encoding="utf-8"))
     print("\nSearches")
     hits = recall = 0
     times = []

@@ -235,21 +235,21 @@ def test_the_chooser_stays_inside_its_locations(client, path):
 def test_folder_from_a_newer_version_is_refused(client, settings):
     newer = settings.roots()[0][1] / "Din viitor" / ".arhiva"
     newer.mkdir(parents=True)
-    (newer / "arhiva.json").write_text(json.dumps({"format": 99, "id": str(uuid.uuid4())}))
+    (newer / "arhiva.json").write_text(json.dumps({"format": 99, "id": str(uuid.uuid4())}), encoding="utf-8")
     r = client.post("/api/archive/open", json={"root": 0, "path": "Din viitor"})
     assert r.status_code == 400 and r.json()["error"]["code"] == "too_new"
     assert client.get("/api/archive").json()["location"]["name"] == "Arhiva Notarială"
 
 
 def test_a_received_folder_cannot_reach_files_outside_it(client, tmp_path):
-    (tmp_path / "secret.txt").write_text("not for the archive")
+    (tmp_path / "secret.txt").write_text("not for the archive", encoding="utf-8")
     a = archive.current()
     doc_id = str(uuid.uuid4())
     record = {"id": doc_id, "file_path": "../../secret.txt", "original_filename": "x.pdf",
               "mime_type": "application/pdf", "status": "failed", "uploaded_at": now_iso(),
               "updated_at": now_iso(), "chunks": []}
     archive.write_atomic(a.record_path(doc_id), json.dumps(record).encode())
-    (a.records_dir / "not-a-uuid.json").write_text(json.dumps({**record, "id": "not-a-uuid"}))
+    (a.records_dir / "not-a-uuid.json").write_text(json.dumps({**record, "id": "not-a-uuid"}), encoding="utf-8")
     client.post("/api/archive/sync")
     assert client.get("/api/documents").json()["total"] == 1
     r = client.get(f"/files/{doc_id}/original")
@@ -264,7 +264,7 @@ def test_import_adds_the_folders_own_files_where_they_are(client, settings, tmp_
     pdf(a.root / "succesiuni", "minor.pdf", SPETA_1)
     (a.root / "Șterse").mkdir()
     pdf(a.root / "Șterse", "vechi.pdf", SPETA_2)
-    (a.root / "note.txt").write_text("not a speță")
+    (a.root / "note.txt").write_text("not a speță", encoding="utf-8")
 
     r = client.post("/api/archive/import").json()
     assert r["found"] == 1 and r["added"] == 1 and not r["duplicates"] and not r["refused"]

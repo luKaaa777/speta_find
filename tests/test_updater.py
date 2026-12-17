@@ -19,6 +19,7 @@ INSTALLER = b"MZ fake installer " * 1000
 
 @pytest.fixture
 def key(monkeypatch):
+    monkeypatch.delenv("ACTUALIZARI_AUTOMATE", raising=False)
     private = Ed25519PrivateKey.generate()
     public = private.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
     monkeypatch.setattr(updater, "PUBLIC_KEY", base64.b64encode(public).decode())
@@ -67,7 +68,7 @@ def test_a_newer_release_is_downloaded_and_installed_at_next_start(key, tmp_path
     serve(monkeypatch, *signed(key))
     status = updater.check(tmp_path)
     assert status["ready"] == "1.4.0" and status["latest"] == "1.4.0" and status["error"] is None
-    pending = json.loads((tmp_path / "actualizari" / "pregatita.json").read_text())
+    pending = json.loads((tmp_path / "actualizari" / "pregatita.json").read_text(encoding="utf-8"))
     assert open(pending["installer"], "rb").read() == INSTALLER
 
     started = []
@@ -87,7 +88,7 @@ def test_a_changed_download_is_refused(key, tmp_path, monkeypatch):
 def test_a_file_changed_after_download_is_not_installed(key, tmp_path, monkeypatch):
     serve(monkeypatch, *signed(key))
     updater.check(tmp_path)
-    pending = json.loads((tmp_path / "actualizari" / "pregatita.json").read_text())
+    pending = json.loads((tmp_path / "actualizari" / "pregatita.json").read_text(encoding="utf-8"))
     with open(pending["installer"], "ab") as f:
         f.write(b"tampered")
     monkeypatch.setattr(updater.sys, "platform", "win32")
@@ -120,7 +121,8 @@ def test_automatic_updates_can_be_turned_off(key, tmp_path):
     assert updater.status(tmp_path)["automatic"] is False
 
 
-def test_update_routes_exist_only_in_the_desktop_program(client, settings):
+def test_update_routes_exist_only_in_the_desktop_program(client, settings, monkeypatch):
+    monkeypatch.delenv("ACTUALIZARI_AUTOMATE", raising=False)
     assert client.get("/api/updates").status_code == 404
     assert client.get("/api/session").json()["desktop"] is False
     settings.desktop = True
