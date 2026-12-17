@@ -47,7 +47,7 @@ class DocumentGone(Exception):
     """The document was deleted while it was being processed."""
 
 
-def ingest_document(doc_id: str) -> None:
+def ingest_document(doc_id: str, job_id: int | None = None) -> None:
     """Steps 2-8 of the ingestion pipeline (step 1, saving, happens at upload).
 
     The work happens in a temporary folder on this computer. Only the results go to the
@@ -132,6 +132,8 @@ def ingest_document(doc_id: str) -> None:
                 ),
             )
             conn.execute("DELETE FROM jobs WHERE document_id = ? AND kind = 'details' AND state = 'queued'", (doc_id,))
+            # Finished in the same write as the result: nothing sees the result with the job still running.
+            conn.execute("UPDATE jobs SET state = 'done', finished_at = ? WHERE id = ?", (now_iso(), job_id))
             if later:
                 conn.execute(
                     "INSERT INTO jobs (document_id, state, kind, payload, created_at) VALUES (?, 'queued', 'details', ?, ?)",
@@ -147,7 +149,7 @@ def ingest_document(doc_id: str) -> None:
         _wake_details.set()
 
 
-def fill_details(doc_id: str, text: str) -> None:
+def fill_details(doc_id: str, text: str, job_id: int | None = None) -> None:
     """The language model's details for a document that is already ready. Whatever staff
     changed in the meantime stays as they set it."""
     with get_conn() as conn:
@@ -162,6 +164,9 @@ def fill_details(doc_id: str, text: str) -> None:
             doc = conn.execute("SELECT * FROM documents WHERE id = ?", (doc_id,)).fetchone()
             if doc is None:
                 raise DocumentGone(doc_id)
+            conn.execute(
+                "UPDATE jobs SET state = 'done', payload = NULL, finished_at = ? WHERE id = ?", (now_iso(), job_id)
+            )
             if doc["details"] != "pending":
                 return
             title = meta.title if doc["title"] in (None, quick_title) else doc["title"]
@@ -258,7 +263,7 @@ def process_next_job() -> bool:
     job_id, doc_id, _ = claimed
     try:
         archive.publish(doc_id)  # "processing", with a fresh time: not stale for other computers
-        ingest_document(doc_id)
+        ingest_document(doc_id, job_id)
     except DocumentGone:
         # Deleted while being processed: drop what was written for it meanwhile.
         try:
@@ -304,7 +309,7 @@ def process_next_details_job() -> bool:
     job_id, doc_id, text = claimed
     state = "done"
     try:
-        fill_details(doc_id, text or "")
+        fill_details(doc_id, text or "", job_id)
     except DocumentGone:
         return True  # its jobs went with it
     except Exception as exc:  # the document stays ready, with its quick details
@@ -317,10 +322,11 @@ def process_next_details_job() -> bool:
                 archive.publish(doc_id)
             except (OSError, archive.ArchiveError):
                 pass
-    with get_conn() as conn:
-        conn.execute(
-            "UPDATE jobs SET state = ?, payload = NULL, finished_at = ? WHERE id = ?", (state, now_iso(), job_id)
-        )
+    if state == "failed":
+        with get_conn() as conn:
+            conn.execute(
+                "UPDATE jobs SET state = 'failed', payload = NULL, finished_at = ? WHERE id = ?", (now_iso(), job_id)
+            )
     return True
 
 

@@ -5,7 +5,7 @@
 Formatul urmează [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/), iar numerotarea
 versiunilor urmează [Semantic Versioning](https://semver.org/lang/ro/).
 
-## 1.3.1 - 2026-12-17
+## 1.3.2 - 2026-12-17
 
 ### Modificat
 - **Fișierele noi pot fi căutate mult mai repede.** Un fișier ajunge *Gata* după ce textul și
@@ -130,7 +130,7 @@ Prima versiune.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-### 1.3.1 - 2026-12-17
+### 1.3.2 - 2026-12-17
 
 #### Changed
 - **New files can be searched much sooner.** A file is *Gata* (Ready) once its text and search

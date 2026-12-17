@@ -589,3 +589,25 @@ def test_an_older_database_gets_the_new_columns(settings):
         assert {r["name"] for r in conn.execute("PRAGMA table_info('jobs')")} >= {"kind", "payload"}
         assert conn.execute("SELECT kind FROM jobs").fetchone()["kind"] == "ingest"
         assert "details" in {r["name"] for r in conn.execute("PRAGMA table_info('documents')")}
+
+
+def test_a_finished_document_has_no_job_left_running(client, tmp_path):
+    """The folder can be switched as soon as the documents show as done: their jobs end in
+    the same write as their results."""
+    ids = [r["id"] for r in upload(client, *[make_pdf(tmp_path, [f"Speța {i}. 01.02.2023"], f"s{i}.pdf") for i in range(3)])]
+    seen_done = set()
+    import time
+
+    deadline = time.time() + 60
+    while len(seen_done) < len(ids) and time.time() < deadline:
+        with get_conn() as conn:
+            rows = conn.execute(
+                "SELECT d.id, d.status, d.details, (SELECT COUNT(*) FROM jobs j WHERE j.document_id = d.id"
+                " AND j.state IN ('queued', 'running')) AS busy FROM documents d"
+            ).fetchall()
+        for r in rows:
+            if r["status"] == "ready" and r["details"] is None:
+                assert r["busy"] == 0, dict(r)
+                seen_done.add(r["id"])
+        time.sleep(0.01)
+    assert seen_done == set(ids)
