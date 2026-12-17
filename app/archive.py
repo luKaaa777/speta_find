@@ -293,7 +293,7 @@ def startup() -> None:
     global _last_error
     path = _setting("archive_path")
     if path is None:
-        path = str(get_settings().roots()[0][1] / DEFAULT_NAME)
+        path = str(get_settings().default_archive or get_settings().roots()[0][1] / DEFAULT_NAME)
         Path(path).mkdir(parents=True, exist_ok=True)
     try:
         activate(Path(path))
@@ -614,8 +614,113 @@ class SyncLoop:
 # ---------------------------------------------------------------------------
 # Locations and the folder chooser
 
+LOCATIONS_KEY = "network_locations"
+UNREACHABLE = (
+    "Locația „{path}” nu poate fi accesată. Verificați adresa și că NAS-ul este pornit. Dacă "
+    "NAS-ul cere utilizator și parolă, completați-le mai jos (sau deschideți adresa o dată în "
+    "Explorer și bifați „Memorează acreditările”), apoi încercați din nou."
+)
+
+
+def _key(path: Path | str) -> str:
+    """Compare locations the way Windows does: case-insensitive, no trailing separator."""
+    return os.path.normcase(str(Path(path))).rstrip("\\/")
+
+
 def _roots() -> list[tuple[str, Path]]:
-    return get_settings().roots()
+    roots = list(get_settings().roots())
+    if get_settings().desktop:
+        known = {_key(base) for _, base in roots}
+        for label, base in [(loc["label"], Path(loc["path"])) for loc in saved_locations()] + network_drives():
+            if _key(base) not in known:
+                known.add(_key(base))
+                roots.append((label, base))
+    return roots
+
+
+def saved_locations() -> list[dict[str, str]]:
+    return _setting(LOCATIONS_KEY) or []
+
+
+def network_drives() -> list[tuple[str, Path]]:
+    """Drive letters mapped to network shares on Windows (Z: -> \\nas\\share)."""
+    if os.name != "nt":
+        return []
+    import ctypes
+
+    kernel32, mpr = ctypes.windll.kernel32, ctypes.windll.mpr
+    drives = []
+    mask = kernel32.GetLogicalDrives()
+    for i in range(26):
+        if not mask & (1 << i):
+            continue
+        letter = f"{chr(65 + i)}:"
+        if kernel32.GetDriveTypeW(letter + "\\") != 4:  # DRIVE_REMOTE
+            continue
+        buf = ctypes.create_unicode_buffer(1024)
+        size = ctypes.c_ulong(len(buf))
+        target = buf.value if mpr.WNetGetConnectionW(letter, buf, ctypes.byref(size)) == 0 else ""
+        drives.append((f"{letter} {target}".strip(), Path(letter + "\\")))
+    return drives
+
+
+def normalize_location(raw: str) -> str:
+    """\\\\nas\\share, //nas/share, smb://nas/share or Z:\\folder -> a Windows path."""
+    text = (raw or "").strip().strip('"').strip()
+    if text.lower().startswith("smb://"):
+        text = "//" + text[6:]
+    if text.startswith("//"):
+        text = "\\\\" + text[2:].replace("/", "\\")
+    return text.rstrip("\\/") if not re.fullmatch(r"[A-Za-z]:[\\/]?", text) else text[:2] + "\\"
+
+
+def add_location(raw: str, label: str = "", username: str = "", password: str = "") -> dict[str, Any]:
+    if not get_settings().desktop:
+        raise ArchiveError("not_allowed", "Locațiile se configurează în fișierul de setări al acestei instalări.", 403)
+    path = normalize_location(raw)
+    is_unc = re.fullmatch(r"\\\\([^\\/:*?\"<>|]+)\\[^\\/:*?\"<>|]+(\\.*)?", path)
+    is_drive = re.fullmatch(r"[A-Za-z]:\\.*", path)
+    if len(path) > 400 or not (is_unc or is_drive or (os.name != "nt" and path.startswith("/"))):
+        raise ArchiveError("bad_path", "Scrieți adresa folderului de rețea, de exemplu \\\\192.168.2.5\\Agnes.", 400)
+    if username.strip() and is_unc:
+        from . import wincred
+
+        if wincred.available():
+            try:
+                wincred.save_server_login(is_unc.group(1), username.strip(), password)
+            except OSError as exc:
+                log.warning("Could not save the NAS login: %s", type(exc).__name__)
+                raise ArchiveError("login_not_saved", "Utilizatorul și parola nu au putut fi salvate în Windows.", 500) from exc
+    if not _is_dir(Path(path)):
+        message = UNREACHABLE.format(path=path)
+        if username.strip():
+            message = (
+                f"Locația „{path}” nu poate fi accesată cu acest utilizator și această parolă. "
+                "Verificați-le (cele ale NAS-ului, nu ale calculatorului) și încercați din nou."
+            )
+        raise ArchiveError("unreachable", message, 503)
+    for i, (_, base) in enumerate(_roots()):
+        if _key(base) == _key(path):
+            return browse(i, "")  # already there
+    clean_label = BAD_NAME_CHARS.sub("", label or "").strip()[:60] or path
+    with get_conn() as conn, transaction(conn):
+        _save_setting(conn, LOCATIONS_KEY, [*saved_locations(), {"label": clean_label, "path": path}])
+    index = next(i for i, (_, base) in enumerate(_roots()) if _key(base) == _key(path))
+    return browse(index, "")
+
+
+def remove_location(root_index: int) -> dict[str, Any]:
+    roots = _roots()
+    if not 0 <= root_index < len(roots):
+        raise ArchiveError("bad_root", "Locația aleasă nu există.", 404)
+    target = _key(roots[root_index][1])
+    locations = saved_locations()
+    remaining = [loc for loc in locations if _key(loc["path"]) != target]
+    if len(remaining) == len(locations):
+        raise ArchiveError("not_removable", "Această locație nu poate fi eliminată.", 400)
+    with get_conn() as conn, transaction(conn):
+        _save_setting(conn, LOCATIONS_KEY, remaining)
+    return browse(0, "")
 
 
 def locate(root_index: int, rel: str) -> Path:
@@ -656,7 +761,11 @@ def describe(path: Path | str | None) -> dict[str, Any] | None:
 
 def browse(root_index: int, rel: str) -> dict[str, Any]:
     path = locate(root_index, rel)
-    roots = [{"index": i, "label": label, "available": _is_dir(base)} for i, (label, base) in enumerate(_roots())]
+    saved = {_key(loc["path"]) for loc in saved_locations()}
+    roots = [
+        {"index": i, "label": label, "available": _is_dir(base), "removable": _key(base) in saved}
+        for i, (label, base) in enumerate(_roots())
+    ]
     if root_index == 0 and not _exists(path) and not rel:
         path.mkdir(parents=True, exist_ok=True)  # the default local location
     _check_folder(root_index, path)
@@ -731,6 +840,7 @@ def status() -> dict[str, Any]:
         "pending": pending,
         "last_sync": _last_sync,
         "roots": [label for label, _ in _roots()],
+        "can_add_locations": get_settings().desktop,
     }
 
 

@@ -5,6 +5,33 @@
 Formatul urmează [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/), iar numerotarea
 versiunilor urmează [Semantic Versioning](https://semver.org/lang/ro/).
 
+## 1.3.0 - 2026-12-17
+
+### Adăugat
+- **Program pentru Windows, fără Docker.** `ArhivaNotariala-Setup.exe` instalează acum aplicația
+  ca program obișnuit, cu fereastra ei, pentru utilizatorul Windows curent: fără Docker, fără WSL,
+  fără drepturi de administrator și fără repornirea calculatorului. Recunoașterea textului
+  (Tesseract) este inclusă; Ollama, pentru modelul de limbaj local, se instalează opțional.
+- **Actualizări automate.** Programul verifică o dată pe zi dacă există o versiune nouă, o
+  descarcă în fundal și o instalează la următoarea pornire. Sunt acceptate doar versiunile
+  semnate de autor. Se pot opri din **Setări › Actualizări**.
+- **Locații de rețea** în alegerea folderului arhivei: adresa NAS-ului (de exemplu
+  `\\192.168.2.5\Agnes`), cu utilizatorul și parola lui, reținute de Windows. Unitățile de
+  rețea (de exemplu `Z:`) apar singure. Fișierul `.env` nu mai este necesar pentru NAS.
+- La prima pornire, programul deschide arhiva folosită de versiunea cu Docker și preia NAS-ul
+  din `.env`-ul ei. Programul de instalare poate dezinstala versiunea cu Docker; spețele,
+  copiile de siguranță și setările ei rămân.
+- Fișierele Word sunt convertite cu Microsoft Word, dacă este instalat, cu aspectul lor.
+- Închiderea ferestrei în timp ce se procesează spețe lasă programul lângă ceas până termină.
+
+### Modificat
+- Modelul de căutare rulează pe ONNX Runtime în locul PyTorch: aceleași rezultate (vectori
+  identici, deci arhivele existente nu se reprocesează), o instalare mult mai mică. Modelul se
+  descarcă o singură dată, la prima pornire, iar până atunci căutarea după cuvinte funcționează.
+- Recunoașterea textului apelează direct Tesseract, fără OCRmyPDF și Ghostscript.
+- Versiunea cu Docker rămâne disponibilă, ca `ArhivaNotariala-Docker-Setup.exe`, și pentru
+  macOS și Linux.
+
 ## 1.2.1 - 2026-12-16
 
 ### Reparat
@@ -91,6 +118,34 @@ Prima versiune.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
+
+### 1.3.0 - 2026-12-17
+
+#### Added
+- **A Windows program, without Docker.** `ArhivaNotariala-Setup.exe` now installs the app as an
+  ordinary program with its own window, for the current Windows user: no Docker, no WSL, no
+  administrator rights and no restart. Text recognition (Tesseract) is included; Ollama, for the
+  local language model, is installed optionally.
+- **Automatic updates.** Once a day the program looks for a new version, downloads it in the
+  background and installs it at the next start. Only versions signed by the author are accepted.
+  They can be turned off in **Settings › Updates**.
+- **Network locations** in the archive folder chooser: the NAS address (for example
+  `\\192.168.2.5\Agnes`), with its user name and password, remembered by Windows. Mapped network
+  drives (for example `Z:`) appear by themselves. The `.env` file is no longer needed for the NAS.
+- At its first start the program opens the archive the Docker version used and takes over the
+  NAS from its `.env`. The installer can uninstall the Docker version; its spețe, backups and
+  settings stay.
+- Word files are converted with Microsoft Word, when it is installed, keeping their layout.
+- Closing the window while spețe are being processed leaves the program next to the clock until
+  it is done.
+
+#### Changed
+- The search model runs on ONNX Runtime instead of PyTorch: the same results (identical vectors,
+  so existing archives are not processed again) and a much smaller installation. The model is
+  downloaded once, at the first start; until then keyword search works.
+- Text recognition calls Tesseract directly, without OCRmyPDF and Ghostscript.
+- The Docker version remains available, as `ArhivaNotariala-Docker-Setup.exe`, and for macOS and
+  Linux.
 
 ### 1.2.1 - 2026-12-16
 

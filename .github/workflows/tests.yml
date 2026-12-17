@@ -23,13 +23,10 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            tesseract-ocr tesseract-ocr-ron tesseract-ocr-eng ghostscript
+            tesseract-ocr tesseract-ocr-ron tesseract-ocr-eng
 
       - name: Install Python packages
-        run: |
-          # CPU-only torch, as in the Dockerfile: much smaller than the default CUDA build.
-          pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install -r requirements.txt
+        run: pip install -r requirements.txt
 
       - name: Run tests
         run: python -m pytest -q

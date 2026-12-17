@@ -4,21 +4,24 @@ uvicorn[standard]>=0.30
 python-multipart>=0.0.9
 python-dotenv>=1.0
 
-# Text extraction, OCR, conversion
+# Text extraction and conversion (OCR: the tesseract program, called directly)
 pypdfium2>=4.30       # PDF text and rendering (Apache-2.0 / BSD-3-Clause)
 reportlab>=4.0        # plain-text PDFs when LibreOffice is missing (BSD)
 python-docx>=1.1
-ocrmypdf>=16.0
 pillow>=10.0
 
-# Embeddings (install the CPU build of torch first; see Dockerfile / docs/en/TECHNICAL.md)
-sentence-transformers>=3.0
+# Embeddings: multilingual-e5-base on ONNX Runtime, no PyTorch
+onnxruntime>=1.20   # embedding model (MIT)
+tokenizers>=0.20,<1 # its tokenizer (Apache-2.0); 1.0 changed the API
 numpy>=1.26
 
 # Language model clients: Ollama and OpenAI-compatible services over plain HTTP,
 # Claude through the official Anthropic SDK
 httpx>=0.27
 anthropic>=2.0
+
+# Automatic updates of the desktop program: checking the publisher's signature
+cryptography>=42
 
 # Tests
 pytest>=8.0

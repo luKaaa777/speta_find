@@ -7,7 +7,13 @@ biroului notarial. Pentru folosirea de zi cu zi a aplicației, vedeți
 [Ghidul de utilizare](GHID-UTILIZARE.md). O variantă scurtă, pas cu pas, pentru biroul notarial:
 [Ghid de descărcare și instalare](DESCARCARE.md).
 
+Pe **Windows**, aplicația se instalează ca program obișnuit, fără Docker: vedeți
+[Programul pentru Windows](#programul-pentru-windows-fără-docker). Restul ghidului descrie
+**versiunea cu Docker**, folosită pe macOS și Linux și, la alegere, pe Windows.
+
 ## Cuprins
+
+- [Programul pentru Windows (fără Docker)](#programul-pentru-windows-fără-docker)
 
 1. [Înainte de a începe](#1-înainte-de-a-începe)
 2. [Instalarea Docker](#2-instalarea-docker)
@@ -24,6 +30,56 @@ biroului notarial. Pentru folosirea de zi cu zi a aplicației, vedeți
 13. [Dezinstalare](#13-dezinstalare)
 14. [Probleme frecvente](#14-probleme-frecvente)
 15. [Comenzi utile](#15-comenzi-utile)
+
+---
+
+## Programul pentru Windows (fără Docker)
+
+`ArhivaNotariala-Setup.exe` instalează aplicația pentru utilizatorul Windows curent, fără
+drepturi de administrator: un program cu fereastra lui (Microsoft Edge WebView2), cu
+recunoașterea textului (Tesseract, română, engleză și olandeză) inclusă. Pașii pentru birou
+sunt în [Ghidul de descărcare](DESCARCARE.md#2-instalarea-pe-windows).
+
+| | |
+|---|---|
+| Sistem | Windows 10 (1809 sau mai nou) sau Windows 11, 64 de biți; 8 GB RAM (16 recomandat); 10 GB liberi |
+| Programul | `%LOCALAPPDATA%\Programs\ArhivaNotariala` (înlocuit la fiecare actualizare) |
+| Datele acestui calculator | `%LOCALAPPDATA%\ArhivaNotariala`: copia locală a indexului, setările, modelul de căutare (`modele`), jurnalul (`jurnal\aplicatie.log`) și, opțional, un fișier `.env` |
+| Spețele | în folderul arhivei, implicit `Documente\Arhiva Notarială`, sau pe NAS |
+| Modelul de limbaj | Ollama, instalat opțional de programul de instalare; modelul `gemma3:4b` se descarcă la prima pornire |
+
+Programul de instalare, actualizările și dezinstalarea **nu ating** datele acestui calculator,
+fișierul `.env` din ele sau folderul arhivei: o nouă instalare le folosește din nou.
+
+**Prima pornire.** Se descarcă modelul de căutare (1,1 GB, o singură dată) și modelul de limbaj
+(aproximativ 3 GB); o bandă sub meniu arată progresul. Căutarea după cuvinte funcționează imediat.
+
+**Actualizări.** Programul verifică o dată pe zi versiunile publicate pe GitHub, descarcă în
+fundal una nouă și o instalează la următoarea pornire, cu o fereastră de progres. Sunt
+acceptate doar versiunile semnate de autor (cheia este verificată de program). Se opresc din
+**Setări › Actualizări** sau cu `ACTUALIZARI_AUTOMATE=0` în `.env`.
+
+**Arhiva pe NAS.** Din **Setări › Arhiva › Schimbă folderul… › + Locație de rețea**: adresa
+(`\\192.168.2.5\Agnes`) și, dacă NAS-ul cere, utilizatorul și parola lui. Acestea sunt păstrate
+de Windows (Manager de acreditări), ca la „Memorează acreditările” din Explorer. Unitățile de
+rețea (`Z:`) apar singure. Vedeți și [secțiunea 11](#11-arhiva-pe-nas).
+
+**Copii de siguranță.** Folderul arhivei conține spețele, titlurile, datele și indexul: copia
+lui pe un disc extern este o copie completă și se deschide direct din aplicație. Datele
+acestui calculator se refac singure din folder.
+
+**De la versiunea cu Docker.** Programul de instalare poate dezinstala versiunea cu Docker
+(Windows cere o confirmare de administrator). La prima pornire, programul deschide arhiva pe
+care o folosea aceasta și preia NAS-ul, cu utilizatorul și parola, din
+`C:\ArhivaNotariala\.env`. Folderul `C:\ArhivaNotariala`, cu spețele și copiile de siguranță,
+rămâne. Docker Desktop se poate dezinstala apoi din Setări Windows, dacă nu mai este folosit.
+
+**Configurare avansată.** Un fișier `.env` în `%LOCALAPPDATA%\ArhivaNotariala` acceptă
+aceleași variabile ca versiunea cu Docker ([secțiunea 12](#12-configurare-avansată)), de exemplu
+`OCR_LANGS=ron+eng+nld`; adresa și portul sunt alese de program.
+
+**Dezinstalare.** Setări Windows › Aplicații › Arhiva Notarială › Dezinstalare. Pentru a șterge
+tot, ștergeți apoi și `%LOCALAPPDATA%\ArhivaNotariala`; folderul arhivei rămâne până îl ștergeți.
 
 ---
 
@@ -141,9 +197,10 @@ docker compose version
 
 ## 3. Descărcarea aplicației
 
-> **Windows: calea cea mai simplă.** Programul de instalare **ArhivaNotariala-Setup.exe**
-> instalează și Docker Desktop, dacă lipsește, și face singur pașii 2–4: vedeți
-> [Ghidul de descărcare și instalare](DESCARCARE.md). Aplicația ajunge în `C:\ArhivaNotariala`,
+> **Windows.** Programul fără Docker, **ArhivaNotariala-Setup.exe**, este descris
+> [mai sus](#programul-pentru-windows-fără-docker). Pentru versiunea cu Docker, programul de
+> instalare **ArhivaNotariala-Docker-Setup.exe** (de pe aceeași pagină de versiuni) instalează
+> și Docker Desktop, dacă lipsește, și face singur pașii 2–4. Aplicația ajunge în `C:\ArhivaNotariala`,
 > cu aceleași scripturi și foldere ca mai jos, deci restul acestui ghid este valabil și pentru
 > ea. Pașii de mai jos sunt pentru instalarea din codul sursă (macOS, Linux sau Windows).
 
@@ -341,7 +398,8 @@ Setările (modelul de limbaj, cheia API) se refac atunci manual.
 
 ## 9. Actualizarea la o versiune nouă
 
-**Instalat cu ArhivaNotariala-Setup.exe:** descărcați noul `ArhivaNotariala-Setup.exe` și
+**Programul pentru Windows** se actualizează singur. **Instalat cu
+ArhivaNotariala-Docker-Setup.exe:** descărcați noul `ArhivaNotariala-Docker-Setup.exe` și
 rulați-l. Programul face întâi o copie de siguranță, apoi înlocuiește aplicația; la următoarea
 pornire se descarcă noua versiune. Pașii de mai jos sunt pentru instalarea din codul sursă.
 
@@ -485,7 +543,7 @@ calculatoare, instalați aplicația pe fiecare și folosiți o arhivă pe NAS
 
 ## 13. Dezinstalare
 
-**Instalat cu ArhivaNotariala-Setup.exe:** Setări Windows → **Aplicații** → **Arhiva
+**Instalat cu ArhivaNotariala-Docker-Setup.exe:** Setări Windows → **Aplicații** → **Arhiva
 Notarială** → **Dezinstalare**. Aplicația este oprită și fișierele ei sunt șterse; spețele
 (`C:\ArhivaNotariala\arhive`), copiile de siguranță și volumul de date rămân. Imaginile Docker
 ale aplicației (aproximativ 5 GB) se pot șterge din Docker Desktop → **Images**.

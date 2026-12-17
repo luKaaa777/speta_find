@@ -32,7 +32,7 @@ def release_compose(image: str) -> str:
         raise SystemExit("docker-compose.yml changed: update installer/prepare.py")
     text = text.replace(
         header,
-        "# Arhiva Notarială, installed with ArhivaNotariala-Setup.exe. Start it with the desktop\n"
+        "# Arhiva Notarială, installed with ArhivaNotariala-Docker-Setup.exe. Start it with the desktop\n"
         "# shortcut or scripts\\windows\\porneste.bat; a new version comes with a new Setup.exe.\n",
     )
     return text.replace(build, f"    image: {image}\n")

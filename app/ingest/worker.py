@@ -6,12 +6,13 @@ import json
 import logging
 import tempfile
 import threading
+import time
 from pathlib import Path
 
 from .. import archive, storage
 from ..config import get_settings
 from ..db import get_conn, now_iso, transaction
-from ..embeddings import get_embedder, get_index, to_blob
+from ..embeddings import ModelUnavailable, get_embedder, get_index, to_blob
 from . import IngestError
 from .chunk import chunk_pages
 from .convert import docx_text, make_view_pdf
@@ -57,8 +58,8 @@ def ingest_document(doc_id: str) -> None:
 
         # 3. Text per page, OCR for scanned pages
         pages = extract_pages(view)
-        if scanned_pages(pages):
-            run_ocr(view, settings.ocr_langs)
+        if scanned := scanned_pages(pages):
+            run_ocr(view, settings.ocr_langs, scanned)
             pages = extract_pages(view)
         if doc["mime_type"].endswith("wordprocessingml.document") and not "".join(pages).strip():
             pages = [docx_text(original)]  # python-docx fallback
@@ -147,10 +148,27 @@ def _finish(job_id: int, doc_id: str, error: str | None) -> None:
             log.warning("Could not record the failure in the archive folder: %s", type(exc).__name__)
 
 
+_model_retry_at = 0.0
+
+
+def _model_ready() -> bool:
+    """Load the embedding model before taking a job. While it cannot be downloaded (no
+    internet on first start) the jobs stay queued and it is tried again each minute."""
+    global _model_retry_at
+    if time.monotonic() < _model_retry_at:
+        return False
+    try:
+        get_embedder()
+        return True
+    except ModelUnavailable:
+        _model_retry_at = time.monotonic() + 60
+        return False
+
+
 def process_next_job() -> bool:
-    """Run one queued job. Returns False when the queue is empty (or the archive folder is
-    not available: the jobs wait until it is)."""
-    if not archive.is_open():
+    """Run one queued job. Returns False when the queue is empty (or the archive folder or
+    the embedding model is not available yet: the jobs wait until it is)."""
+    if not archive.is_open() or not _model_ready():
         return False
     claimed = claim_next_job()
     if claimed is None:

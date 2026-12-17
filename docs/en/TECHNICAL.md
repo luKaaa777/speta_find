@@ -38,12 +38,13 @@ and its settings:
 | Web server and API | FastAPI, uvicorn |
 | Interface | Plain HTML, CSS and JavaScript (no build step), in `app/static/` |
 | Database | SQLite in WAL mode, with FTS5 (`unicode61 remove_diacritics 2`) for keyword search |
-| Semantic search | `intfloat/multilingual-e5-base` (sentence-transformers, local), brute-force vector search in NumPy |
+| Semantic search | `intfloat/multilingual-e5-base`, its ONNX export run with ONNX Runtime and `tokenizers` (local, no PyTorch), brute-force vector search in NumPy |
 | Text extraction | PDFium (pypdfium2) |
-| OCR | `ocrmypdf --skip-text` with Tesseract (`ron+eng`; the Docker image also has `nld`) |
-| Word conversion | LibreOffice (`soffice --headless`) |
+| OCR | Tesseract, called directly for each scanned page (`ron+eng`; the Docker image and the Windows program also have `nld`) |
+| Word conversion | LibreOffice (`soffice --headless`) when installed (Docker), otherwise Microsoft Word through COM (Windows), otherwise plain text |
 | Language model | Ollama (local), OpenAI-compatible services, or Anthropic Claude through the official SDK |
 | Background processing | One worker thread; jobs are stored in the database and survive restarts |
+| Windows program | PyInstaller, pywebview (Microsoft Edge WebView2), pystray, Inno Setup; updates signed with Ed25519 (`cryptography`) |
 
 With Docker Compose, two containers run: `app` (built from the `Dockerfile`) and `ollama` (the
 official `ollama/ollama` image, with no published port). The `./arhive` folder next to the app
@@ -54,8 +55,48 @@ share (the `arhiva-notariala_nas` volume, `cifs` driver) at `/arhive/nas`.
 The Compose project name is fixed (`name: arhiva-notariala`), so the volumes stay the same
 whatever the folder is called.
 
-The embedding model is baked into the image at build time (`HF_HOME=/opt/hf`), and at run time
-the Hugging Face libraries are kept offline (`HF_HUB_OFFLINE=1`).
+The embedding model is the ONNX export of `multilingual-e5-base` published with the model, at a
+fixed revision whose files are checked against SHA-256 sums (`KNOWN_MODELS` in
+`app/embeddings.py`). It gives the same vectors as the sentence-transformers build (cosine
+1.000000 on real spețe), so archives made by earlier versions are not processed again. The
+Docker image has it built in (`MODELS_DIR=/opt/modele`); elsewhere it is downloaded once into
+`DATA_DIR/modele`, with its progress in `/api/health`. Until it is there, documents wait in the
+queue and searches use keywords only.
+
+### The Windows program
+
+`app/desktop.py` runs the same app without Docker:
+
+- the web server (uvicorn) in a thread on `127.0.0.1` and a free port, shown in a pywebview
+  window (WebView2); `--fara-fereastra` runs only the server (used by CI);
+- this computer's data in `%LOCALAPPDATA%\ArhivaNotariala` (`DATA_DIR`): `app.db`, `modele/`,
+  `jurnal/aplicatie.log`, `fereastra/` (WebView2 profile), `actualizari/` and an optional `.env`,
+  read before the defaults; the program itself in `%LOCALAPPDATA%\Programs\ArhivaNotariala`;
+- locations: the user's folder (*Acest calculator*), the Docker version's `C:\ArhivaNotariala\arhive`
+  when present, network locations saved from the folder chooser, and mapped network drives;
+  the first archive is `Documents\Arhiva Notarială` (`DEFAULT_ARCHIVE`);
+- NAS logins entered in the folder chooser are written to the Windows credential store with
+  `CredWriteW` (`app/wincred.py`), as Explorer's “Remember my credentials” does;
+- one copy at a time (a lock in the data folder); a second start asks the first, through
+  `/api/desktop/show` and a per-start token in `instanta.json`, to bring its window forward;
+- closing the window quits, unless jobs are queued: then the window hides and a tray icon shows
+  the progress until the queue is empty;
+- on the very first start, it takes over the Docker version's archive and NAS (`.env`, and
+  `docker-arhiva.json`, left by the installer from that version's `/api/archive`);
+- it starts Ollama (`ollama serve`) if it is installed but not running, and downloads the default
+  model when none is installed.
+
+**Updates** (`app/updater.py`): once a day the program reads GitHub's latest release. Each release
+carries `actualizare.json` (version, installer name, size, SHA-256) and its Ed25519 signature
+`actualizare.json.sig`; the public key is in `app/updater.py`. The installer is downloaded only if
+the signature is valid and the version is newer, kept only if its size and SHA-256 match, checked
+again before it runs, and started at the next start with `/SILENT /PORNESTE=1`. An update that
+fails to install twice is skipped until the next release.
+
+**Installer** (`installer/desktop/ArhivaNotariala.iss`): per user (`PrivilegesRequired=lowest`),
+so updates need no administrator; it deletes the previous `_internal` folder before copying,
+never touches the data folder, installs WebView2 when missing, offers Ollama, and offers to
+uninstall the Docker version (which needs one administrator confirmation).
 
 ## 2. Project layout
 
@@ -68,13 +109,17 @@ app/
   archive.py         the archive folder: format, writing records, sync, folder choice
   documents.py       add, list, edit, delete, import (shared by the UI and the command line)
   storage.py         original files (in the archive folder, under their names) and viewer copies
-  embeddings.py      the e5 model and the in-memory vector index
+  embeddings.py      the e5 model (ONNX Runtime), its download, and the in-memory vector index
+  desktop.py         the Windows program: window, tray icon, data folder, single instance
+  updater.py         signed automatic updates of the Windows program
+  wincred.py         NAS logins in the Windows credential store
   import_folder.py   command-line folder import
   ingest/            document processing: conversion, extraction, OCR, details, chunks
   search/            search: request parsing, retrieval, judging, ordering
   llm/               language model adapters and their settings
   static/            the interface; all displayed text is in strings.js
-installer/           the Windows installer (Inno Setup): ArhivaNotariala.iss, prepare.py
+installer/           Windows installers: the Docker version (ArhivaNotariala.iss, prepare.py), and
+  desktop/           the desktop program (PyInstaller spec, Inno Setup script); publica.py signs releases
 scripts/
   windows/           install, start, stop, backup, restore, update (.bat)
   linux-macos/       the same, for bash
@@ -91,10 +136,12 @@ Each file is:
 1. copied into the archive folder under its own name (cleaned of characters that Windows or a
    NAS refuse; an existing name gets “ (2)”), in 1 MB chunks (no size limit), with a SHA-256
    hash for duplicate detection;
-2. converted to a PDF for viewing (LibreOffice for DOCX; images are placed on a PDF page with
-   Pillow) in a local temporary folder, then copied into `.arhiva/`;
-3. read page by page with PDFium (pypdfium2); if any page has fewer than 25 characters,
-   `ocrmypdf --skip-text -l ron+eng` runs and the text is extracted again;
+2. converted to a PDF for viewing (DOCX with LibreOffice, or Microsoft Word on Windows, or as
+   plain text; images are placed on a PDF page with Pillow) in a local temporary folder, then
+   copied into `.arhiva/`;
+3. read page by page with PDFium (pypdfium2); each page with fewer than 25 characters is rendered
+   at 300 dpi and given to Tesseract (`-l ron+eng`), whose one-page PDF (the picture with the
+   recognised text laid invisibly over it) replaces that page, and the text is extracted again;
 4. sent to the language model (the first 2 pages and the end of the last page, where the date
    often appears) for the title (the legal problem of a speță, or the title of a collection),
    date, parties, addresses and reference numbers. The `doc_type` field is still extracted and
@@ -230,8 +277,11 @@ Settings are read from environment variables or `.env` (see `.env.example`):
 | `ONLINE_SERVICE` | `gemini` | One of the keys of `ONLINE_SERVICES`, or `custom` |
 | `ONLINE_URL` | empty | Only for `custom`: the OpenAI-compatible address, ending in `/v1` |
 | `ONLINE_API_KEY` / `ONLINE_MODEL` | empty | For the online model |
-| `EMBEDDING_MODEL` | `intfloat/multilingual-e5-base` | A local sentence-transformers model |
+| `EMBEDDING_MODEL` | `intfloat/multilingual-e5-base` | A model with an ONNX export in its repository (`onnx/model.onnx`, `onnx/tokenizer.json`); only the default is pinned to checked files |
+| `MODELS_DIR` | `DATA_DIR/modele` | Where the embedding model's files are kept (Docker: `/opt/modele`, built in) |
 | `OCR_LANGS` | `ron+eng` | Tesseract languages |
+| `TESSERACT_CMD` | `tesseract` on the PATH | The Tesseract program (the Windows program sets it to its own copy) |
+| `ACTUALIZARI_AUTOMATE` | `1` | Windows program: `0` turns automatic updates off (also in Settings) |
 | `DOC_TYPES` | deed_of_sale, mortgage_deed, donation_contract, will, … | Types the model may assign; no longer shown in the interface and never used to filter searches |
 | `LOG_QUERIES` | `true` | Store searches in `search_log` |
 
@@ -243,19 +293,20 @@ under `app/`.
 
 ## 7. Running without Docker
 
-Needs Python 3.11+, `tesseract` (with the `ron` and `eng` data) and `ghostscript` for OCR,
-LibreOffice (`soffice`) for Word files, and [Ollama](https://ollama.com) for the local model.
+Needs Python 3.11+, `tesseract` (with the `ron` and `eng` data) for OCR, LibreOffice
+(`soffice`) for Word files, and [Ollama](https://ollama.com) for the local model.
 
 ```bash
 python -m venv .venv
-.venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cpu
 .venv/bin/pip install -r requirements.txt
 cp .env.example .env
 ollama pull gemma3:4b
 .venv/bin/python -m app.main
 ```
 
-The first start downloads the embedding model (about 1.1 GB) into the Hugging Face cache.
+The first start downloads the embedding model (about 1.1 GB) into `DATA_DIR/modele`.
+`python -m app.desktop` starts the desktop program instead (with `pip install -r
+installer/desktop/requirements-desktop.txt`).
 Without LibreOffice, Word files can only be viewed as plain text; without Tesseract, scanned
 pages and images fail with a clear message.
 
@@ -332,32 +383,38 @@ All routes answer local requests only (section 5).
 
 1. Update `__version__` in `app/__init__.py` and add a section to `CHANGELOG.md`.
 2. Run the tests.
-3. Create and push a Git tag: `git tag v1.2.0 && git push origin v1.2.0`. For a test release:
-   `v1.2.0-rc.1`.
+3. Create and push a Git tag: `git tag v1.3.0 && git push origin v1.3.0`. For a test release:
+   `v1.3.0-rc.1`.
+4. When the workflow has finished, sign and publish the release from the publisher's computer:
+   `python installer/publica.py v1.3.0`.
 
-The `.github/workflows/release.yml` workflow does the rest:
+The `.github/workflows/release.yml` workflow:
 
 - publishes the app image to `ghcr.io/lukaaa777/speta_find:<version>` (and `latest`, for final
   versions only);
-- builds `ArhivaNotariala-Setup.exe` on Windows (`installer/prepare.py` gathers the files, with
-  a `docker-compose.yml` that pulls the image instead of building it; Inno Setup compiles
-  `installer/ArhivaNotariala.iss`) and tests it: install, update and uninstall without Docker
-  (`/NODOCKER=1`), checking that the spețe and `.env` survive;
-- creates the GitHub release, with the notes from `CHANGELOG.md` and the installer attached.
-  `-rc` versions are marked *pre-release*, so the `releases/latest` link skips them.
+- builds the Windows program on Windows: runs the tests there, builds `ArhivaNotariala.exe` with
+  PyInstaller and Tesseract from Chocolatey plus the `tessdata_fast` 4.1.0 language data, then
+  tests the built program (scanned PDF, Word file and text PDF in, search, the window, a second
+  start) and its installer `ArhivaNotariala-Setup.exe` (install, update, uninstall, reinstall
+  with the data folder and `.env` kept, and the restart after an automatic update);
+- builds and tests the Docker version's installer, `ArhivaNotariala-Docker-Setup.exe`
+  (`installer/prepare.py`, `installer/ArhivaNotariala.iss`, `/NODOCKER=1`);
+- creates a **draft** GitHub release with both installers and the notes from `CHANGELOG.md`.
 
-Any change to the installer's files makes the same workflow build and test the installer,
-without publishing anything.
+`installer/publica.py` downloads the installer from the draft, writes and signs
+`actualizare.json` with the private key (`~/.config/arhiva-notariala/cheie-actualizari.pem`,
+or `ARHIVA_CHEIE`), uploads both files and publishes the release (`-rc` versions as
+*pre-release*, which `releases/latest` and the updater skip). `python installer/publica.py cheie`
+made the key once and wrote its public half into `app/updater.py`. **The private key must be
+backed up and never shared or committed:** installed programs accept only updates signed with
+it, so a lost key means every computer has to install the next version by hand once (with a new
+key in it).
 
-The image package on GitHub must be **public** (a one-time setting: *Packages → speta_find →
-Package settings → Change visibility*), or customers' computers cannot pull the image.
+Any change to the app or the installers makes the same workflow build and test both installers,
+without publishing anything. The image package on GitHub must be **public**.
 
-The installer is not digitally signed, so Windows shows the SmartScreen warning on its first
-run. Signing needs a code-signing certificate, used in the release workflow.
-
-Customers who installed with the installer update by running the new
-`ArhivaNotariala-Setup.exe`; the others unzip the new version over the old one and run
-`actualizeaza` (update); see the [Installation guide](INSTALLATION.md#9-updating-to-a-new-version).
+The installers are not code-signed, so Windows shows the SmartScreen warning when one is first
+run. (Automatic updates are not affected: the program checks its own signature.)
 
 ## 12. Known limits
 
@@ -384,9 +441,12 @@ Customers who installed with the installer update by running the new
 - **NAS.** Tested with two Docker instances on the same (locally mounted) folder, not yet on a
   real NAS over SMB. If the NAS cannot be reached at start-up, the container does not start
   (Docker cannot mount the volume).
-- **The Windows installer** is built and tested automatically (without Docker), but installing
-  Docker Desktop and the first start depend on the computer (virtualization, WSL) and have not
-  yet been checked on a real Windows computer. It is not digitally signed. The published image
+- **The Windows program** is built and tested automatically on a Windows server (GitHub
+  Actions), but not yet on an office computer. Converting Word files with Microsoft Word is not
+  covered by those tests (no Office there): without Word, or if it fails, the text is kept
+  without layout. The installers are not code-signed.
+- **The Docker version's installer** is built and tested automatically (without Docker), but
+  installing Docker Desktop depends on the computer (virtualization, WSL). The published image
   is `linux/amd64` only (Intel/AMD computers).
 - Tested on Linux x86-64. The Docker image should also build on Windows (WSL 2) and on Apple
   Silicon Macs, but this has not been verified yet.

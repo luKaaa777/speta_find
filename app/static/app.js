@@ -106,6 +106,86 @@ async function startApp() {
   switchTab(state.activeTab);
   loadSearchModels();
   loadArchive();
+  watchSearchModel();
+  if (info.desktop) {
+    show($("#updates"), true);
+    loadUpdates();
+  }
+}
+
+function renderUpdates(u) {
+  $("#updates-automatic").checked = u.automatic;
+  const parts = [];
+  if (u.checking) parts.push(S.updates.checking);
+  else if (u.ready) parts.push(t("updates.ready", { version: u.ready }));
+  else if (u.last_check && !u.error) parts.push(t("updates.upToDate", { version: u.version }));
+  parts.push(u.last_check ? t("updates.lastCheck", { when: fmtDate(u.last_check) }) : S.updates.never);
+  $("#updates-status").textContent = parts.join(" ");
+  showError($("#updates-error"), u.error || "");
+}
+
+async function loadUpdates() {
+  try {
+    renderUpdates(await api("GET", "/api/updates"));
+  } catch (err) {
+    showError($("#updates-error"), err.message);
+  }
+}
+
+$("#updates-automatic").addEventListener("change", async (e) => {
+  try {
+    renderUpdates(await api("POST", "/api/updates/automatic", { on: e.target.checked }));
+  } catch (err) {
+    showError($("#updates-error"), err.message);
+  }
+});
+
+$("#updates-check").addEventListener("click", async (e) => {
+  const button = e.currentTarget;
+  button.disabled = true;
+  $("#updates-status").textContent = S.updates.checking;
+  try {
+    renderUpdates(await api("POST", "/api/updates/check"));
+  } catch (err) {
+    showError($("#updates-error"), err.message);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+function fmtSize(bytes) {
+  return bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1).replace(".", ",")} GB` : `${Math.round(bytes / 1e6)} MB`;
+}
+
+// First start of the desktop program: the search model is downloaded once (about 1 GB),
+// and the language model right after. Watched for the first minute even when nothing is
+// downloading yet, since the desktop program starts the language model's download itself.
+const watchStarted = Date.now();
+async function watchSearchModel() {
+  let health, m;
+  try {
+    health = await api("GET", "/api/health");
+    m = health.search_model;
+  } catch {
+    setTimeout(watchSearchModel, 5000);
+    return;
+  }
+  const banner = $("#model-banner");
+  const llm = health.llm_download;
+  if ((!m || m.state === "ready") && !llm) {
+    show(banner, false);
+    if (Date.now() - watchStarted < 60000) setTimeout(watchSearchModel, 5000);
+    return;
+  }
+  let text = {
+    downloading: m && m.total ? t("model.downloading", { done: fmtSize(m.done), total: fmtSize(m.total) }) : S.model.loading,
+    loading: S.model.loading,
+    error: S.model.error,
+  }[m && m.state];
+  if (!text && llm) text = t("model.llm", { model: llm.model, percent: llm.percent === null ? "…" : `${llm.percent}%` });
+  banner.textContent = text || "";
+  show(banner, Boolean(text));
+  setTimeout(watchSearchModel, m && m.state === "downloading" ? 1500 : 5000);
 }
 
 $("#start-retry").addEventListener("click", () => {
@@ -805,14 +885,30 @@ function renderPicker(data) {
         text: r.available ? r.label : `${r.label} (${S.archive.unavailable})`,
         onclick: () => browseFolders(r.index, ""),
       })
-    )
+    ),
+    archiveState.status && archiveState.status.can_add_locations
+      ? el("button", {
+          type: "button",
+          class: "add",
+          text: S.archive.addLocation,
+          onclick: () => {
+            const box = $("#picker-add-location");
+            show(box, box.hidden);
+            if (!box.hidden) $("#location-path").focus();
+          },
+        })
+      : ""
   );
+  const root = data.roots.find((r) => r.index === data.root);
   $("#picker-location").replaceChildren(
     data.parent !== null
       ? el("button", { type: "button", class: "link", text: `↑ ${S.archive.up}`, onclick: () => browseFolders(data.root, data.parent) })
       : "",
     el("strong", { text: data.location.display }),
-    data.is_archive ? el("span", { class: "badge ready", text: data.is_current ? S.archive.isCurrent : S.archive.isArchive }) : ""
+    data.is_archive ? el("span", { class: "badge ready", text: data.is_current ? S.archive.isCurrent : S.archive.isArchive }) : "",
+    root && root.removable && data.parent === null
+      ? el("button", { type: "button", class: "link", text: S.archive.removeLocation, onclick: () => removeLocation(root) })
+      : ""
   );
   const list = $("#picker-folders");
   list.replaceChildren(
@@ -853,6 +949,47 @@ $("#archive-change").addEventListener("click", () => {
 });
 
 $("#picker-cancel").addEventListener("click", () => show($("#archive-picker"), false));
+
+async function addLocation() {
+  const path = $("#location-path").value.trim();
+  if (!path) return;
+  const button = $("#location-save");
+  button.disabled = true;
+  showError($("#picker-error"), "");
+  try {
+    renderPicker(
+      await api("POST", "/api/archive/locations", {
+        path,
+        label: $("#location-label").value.trim(),
+        username: $("#location-user").value.trim(),
+        password: $("#location-password").value,
+      })
+    );
+    for (const id of ["#location-path", "#location-label", "#location-user", "#location-password"]) $(id).value = "";
+    show($("#picker-add-location"), false);
+  } catch (err) {
+    showError($("#picker-error"), err.message);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function removeLocation(root) {
+  if (!confirm(t("archive.removeConfirm", { label: root.label }))) return;
+  try {
+    renderPicker(await api("DELETE", `/api/archive/locations/${root.index}`));
+  } catch (err) {
+    showError($("#picker-error"), err.message);
+  }
+}
+
+$("#location-save").addEventListener("click", addLocation);
+$("#location-path").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    addLocation();
+  }
+});
 
 async function createFolder() {
   const name = $("#picker-new-name").value.trim();

@@ -1,14 +1,19 @@
 name: Release
 
-# On a version tag (v1.2.0, or v1.2.0-rc.1 for a test release): publish the app image to
-# GitHub's container registry, build the Windows installer, and attach it to a GitHub release.
-# On a push that touches the installer, only build and test the installer.
+# On a version tag (v1.3.0, or v1.3.0-rc.1 for a test release): publish the app image to
+# GitHub's container registry, build both Windows installers (the desktop program, and the
+# Docker version), and attach them to a DRAFT GitHub release. The publisher then signs and
+# publishes it on their own computer with `python installer/publica.py v1.3.0`: installed
+# desktop programs only take updates signed with that key, which never reaches GitHub.
+# On a push that touches the app or the installers, only build and test the installers.
 
 on:
   push:
     tags: ["v*"]
     branches: ["**"]
     paths:
+      - "app/**"
+      - "requirements.txt"
       - "installer/**"
       - "scripts/windows/**"
       - "docker-compose*.yml"
@@ -106,7 +111,7 @@ jobs:
 
       - name: Test install, update and uninstall
         run: |
-          $setup = "installer\Output\ArhivaNotariala-Setup.exe"
+          $setup = "installer\Output\ArhivaNotariala-Docker-Setup.exe"
           $dir = "C:\TestArhiva"
           $setupArgs = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/NODOCKER=1', "/DIR=$dir"
 
@@ -139,15 +144,183 @@ jobs:
           for ($i = 0; $i -lt 60 -and (Test-Path "$dir\unins000.exe"); $i++) { Start-Sleep 1 }
           if (Test-Path "$dir\scripts") { throw "Uninstall left the app's files" }
           if (-not (Test-Path "$dir\arhive\speta.pdf")) { throw "Uninstall removed the spețe" }
-          Write-Host "Install, update and uninstall: OK"
+          if ((Get-Content "$dir\.env") -ne "PORT=8000") { throw "Uninstall removed or changed .env" }
+
+          # Installing again after an uninstall picks up the same settings and spețe.
+          Install "C:\setup3.log"
+          if (-not (Test-Path "$dir\arhive\speta.pdf")) { throw "Reinstall removed the spețe" }
+          if ((Get-Content "$dir\.env") -ne "PORT=8000") { throw "Reinstall changed .env" }
+          Write-Host "Install, update, uninstall and reinstall: OK"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ArhivaNotariala-Docker-Setup
+          path: installer/Output/ArhivaNotariala-Docker-Setup.exe
+
+  desktop:
+    needs: version
+    runs-on: windows-2022
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      MODELS_DIR: C:\modele
+      ACTUALIZARI_AUTOMATE: "0"
+      LLM_PROVIDER: "off"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install Python packages
+        run: pip install -r requirements.txt -r installer/desktop/requirements-desktop.txt
+
+      - name: Tesseract for Windows, with Romanian, English and Dutch
+        run: |
+          choco install tesseract --no-progress -y
+          $src = "$env:ProgramFiles\Tesseract-OCR"
+          $dst = "installer\desktop\tesseract"
+          New-Item -ItemType Directory -Force "$dst\tessdata\configs" | Out-Null
+          Copy-Item "$src\tesseract.exe", "$src\*.dll" $dst
+          Copy-Item "$src\tessdata\configs\*" "$dst\tessdata\configs"
+          Copy-Item "$src\tessdata\pdf.ttf", "$src\tessdata\osd.traineddata" "$dst\tessdata"
+          foreach ($lang in 'ron', 'eng', 'nld') {
+            Invoke-WebRequest "https://github.com/tesseract-ocr/tessdata_fast/raw/4.1.0/$lang.traineddata" -OutFile "$dst\tessdata\$lang.traineddata"
+          }
+          & "$dst\tesseract.exe" --version
+          & "$dst\tesseract.exe" --list-langs --tessdata-dir "$dst\tessdata"
+
+      - name: Tests on Windows
+        env:
+          TESSERACT_CMD: ${{ github.workspace }}\installer\desktop\tesseract\tesseract.exe
+          TESSDATA_PREFIX: ${{ github.workspace }}\installer\desktop\tesseract\tessdata
+        run: python -m pytest -q
+
+      - name: Build ArhivaNotariala.exe
+        run: pyinstaller --noconfirm installer/desktop/ArhivaNotariala.spec
+
+      - uses: actions/cache@v4
+        with:
+          path: C:\modele
+          key: e5-base-onnx-d128750597153bb5987e10b1c3493a34e5a4502a
+
+      - name: Test the built program (spețe in, OCR, Word, search; then the window)
+        run: |
+          $exe = "dist\ArhivaNotariala\ArhivaNotariala.exe"
+          $env:ARHIVA_DATE = "C:\TestDate"
+          $env:TESSERACT_CMD = "$pwd\installer\desktop\tesseract\tesseract.exe"
+          $env:TESSDATA_PREFIX = "$pwd\installer\desktop\tesseract\tessdata"
+          python -c "from pathlib import Path; from tests.fixtures.generate import scanned_pdf, docx_file, text_pdf; d = Path('C:/TestSpete'); d.mkdir(); scanned_pdf(['PROCURA\nElena Popa imputerniceste pe fiul ei pentru succesiunea de pe strada Lalelelor.'], d / 'procura.pdf'); docx_file(['TESTAMENT\nGheorghe Popa lasa casa din Floresti nepoatei Andreea.'], d / 'testament.docx'); text_pdf(['CONTRACT DE VANZARE\nIon Popescu vinde apartamentul din Cluj.'], d / 'contract.pdf')"
+
+          function Wait-Instance {
+            for ($i = 0; $i -lt 180 -and -not (Test-Path "C:\TestDate\instanta.json"); $i++) { Start-Sleep 1 }
+            if (-not (Test-Path "C:\TestDate\instanta.json")) { Get-Content C:\TestDate\jurnal\aplicatie.log -ErrorAction SilentlyContinue; throw "The program did not start" }
+            return Get-Content "C:\TestDate\instanta.json" | ConvertFrom-Json
+          }
+          function Stop-Program($info) {
+            Invoke-RestMethod -Method Post "http://127.0.0.1:$($info.port)/api/desktop/quit" -Headers @{ "X-Desktop-Token" = $info.token } | Out-Null
+            for ($i = 0; $i -lt 30 -and (Get-Process ArhivaNotariala -ErrorAction SilentlyContinue); $i++) { Start-Sleep 1 }
+            if (Get-Process ArhivaNotariala -ErrorAction SilentlyContinue) { throw "The program did not quit" }
+            Remove-Item "C:\TestDate\instanta.json"
+          }
+
+          Start-Process $exe -ArgumentList "--fara-fereastra"
+          $info = Wait-Instance
+          $base = "http://127.0.0.1:$($info.port)"
+          curl.exe -s -F "files[]=@C:\TestSpete\procura.pdf" -F "files[]=@C:\TestSpete\testament.docx" -F "files[]=@C:\TestSpete\contract.pdf" "$base/api/documents"
+          # The first start downloads the search model (1,1 GB) unless it is cached.
+          for ($i = 0; $i -lt 600; $i++) {
+            $docs = Invoke-RestMethod "$base/api/documents"
+            $done = @($docs.items | Where-Object { $_.status -in 'ready', 'failed' }).Count
+            if ($done -eq 3) { break }
+            Start-Sleep 2
+          }
+          $docs.items | Format-Table original_filename, status, error -AutoSize
+          if (@($docs.items | Where-Object status -eq 'ready').Count -ne 3) { Get-Content C:\TestDate\jurnal\aplicatie.log; throw "Not every speță was processed" }
+          $body = @{ query = "procura Elena Popa succesiune" } | ConvertTo-Json
+          $found = Invoke-RestMethod -Method Post "$base/api/search" -ContentType "application/json; charset=utf-8" -Body ([Text.Encoding]::UTF8.GetBytes($body))
+          if ($found.possibly_related[0].title -notmatch "procura") { $found | ConvertTo-Json -Depth 5; throw "The scanned speță was not found first" }
+          Stop-Program $info
+
+          # The window: WebView2 comes up with the app's title, a second start brings it forward.
+          Start-Process $exe
+          $info = Wait-Instance
+          for ($i = 0; $i -lt 60; $i++) {
+            $window = Get-Process ArhivaNotariala -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -like "Arhiva Notarial*" }
+            if ($window) { break }
+            Start-Sleep 1
+          }
+          if (-not $window) { Get-Content C:\TestDate\jurnal\aplicatie.log; throw "No window" }
+          $second = Start-Process $exe -PassThru -Wait
+          if ($second.ExitCode -ne 0) { throw "The second start did not hand over to the first ($($second.ExitCode))" }
+          if (@(Get-Process ArhivaNotariala).Count -ne 1) { throw "Two copies are running" }
+          Stop-Program $info
+          if (Select-String -Path C:\TestDate\jurnal\aplicatie.log -Pattern "Traceback|ERROR") { Get-Content C:\TestDate\jurnal\aplicatie.log; throw "Errors in the log" }
+          Write-Host "Built program: OK"
+
+      - name: Gather the licence text
+        run: python installer/prepare.py
+
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Build ArhivaNotariala-Setup.exe
+        run: |
+          $fileVersion = $env:VERSION.Split('-')[0]
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$env:VERSION" "/DFileVersion=$fileVersion" installer\desktop\ArhivaNotariala.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Test install, update, uninstall and reinstall
+        run: |
+          $setup = "installer\desktop\Output\ArhivaNotariala-Setup.exe"
+          $app = "$env:LOCALAPPDATA\Programs\ArhivaNotariala"
+          $data = "$env:LOCALAPPDATA\ArhivaNotariala"
+          function Install($log, $extra = @()) {
+            $p = Start-Process $setup -ArgumentList (@('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/FARAEXTRA=1', "/LOG=$log") + $extra) -Wait -PassThru
+            if ($p.ExitCode -ne 0) { Get-Content $log; throw "Setup exited with $($p.ExitCode)" }
+          }
+
+          Install "C:\d1.log"
+          foreach ($f in 'ArhivaNotariala.exe', '_internal', 'tesseract\tesseract.exe', 'tesseract\tessdata\ron.traineddata', 'unins000.exe') {
+            if (-not (Test-Path "$app\$f")) { throw "Missing after install: $f" }
+          }
+          if (-not (Test-Path "$([Environment]::GetFolderPath('Desktop'))\Arhiva Notarial*.lnk")) { throw "No desktop shortcut" }
+
+          # What the program keeps must survive an update, an uninstall and a new install.
+          New-Item -ItemType Directory -Force $data | Out-Null
+          Set-Content "$data\.env" "OCR_LANGS=ron"
+          Set-Content "$data\app.db" "index"
+          New-Item -ItemType File "$app\_internal\left-over.txt" | Out-Null
+          Install "C:\d2.log"
+          if (Test-Path "$app\_internal\left-over.txt") { throw "The update left the old program files" }
+          if ((Get-Content "$data\.env") -ne "OCR_LANGS=ron") { throw "The update changed .env" }
+
+          Start-Process "$app\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
+          for ($i = 0; $i -lt 60 -and (Test-Path "$app\unins000.exe"); $i++) { Start-Sleep 1 }
+          if (Test-Path "$app\ArhivaNotariala.exe") { throw "Uninstall left the program" }
+          if ((Get-Content "$data\.env") -ne "OCR_LANGS=ron" -or -not (Test-Path "$data\app.db")) { throw "Uninstall removed the data folder" }
+
+          Install "C:\d3.log"
+          if ((Get-Content "$data\.env") -ne "OCR_LANGS=ron") { throw "Reinstall changed .env" }
+
+          # An automatic update: the installer starts the program again when it is done.
+          Remove-Item "$data\app.db"
+          $env:ARHIVA_DATE = ""
+          Install "C:\d4.log" @('/PORNESTE=1')
+          for ($i = 0; $i -lt 60 -and -not (Test-Path "$data\instanta.json"); $i++) { Start-Sleep 1 }
+          if (-not (Test-Path "$data\instanta.json")) { throw "The program was not started after the update" }
+          $info = Get-Content "$data\instanta.json" | ConvertFrom-Json
+          Invoke-RestMethod -Method Post "http://127.0.0.1:$($info.port)/api/desktop/quit" -Headers @{ "X-Desktop-Token" = $info.token } | Out-Null
+          Write-Host "Install, update, uninstall, reinstall and relaunch: OK"
 
       - uses: actions/upload-artifact@v4
         with:
           name: ArhivaNotariala-Setup
-          path: installer/Output/ArhivaNotariala-Setup.exe
+          path: installer/desktop/Output/ArhivaNotariala-Setup.exe
 
   release:
-    needs: [version, image, installer]
+    needs: [version, image, installer, desktop]
     if: needs.version.outputs.release == 'true'
     runs-on: ubuntu-24.04
     permissions:
@@ -160,6 +333,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: ArhivaNotariala-Setup
+      - uses: actions/download-artifact@v4
+        with:
+          name: ArhivaNotariala-Docker-Setup
       - name: Release notes from CHANGELOG.md
         shell: python
         run: |
@@ -176,17 +352,20 @@ jobs:
           notes = (
               f"**Windows:** descărcați și rulați **ArhivaNotariala-Setup.exe** de mai jos. "
               f"Download and run **ArhivaNotariala-Setup.exe** below.\n\n"
+              f"Versiunea cu Docker / the Docker version: ArhivaNotariala-Docker-Setup.exe.\n\n"
               f"[Ghid de descărcare și instalare](https://github.com/{repo}/blob/master/docs/DESCARCARE.md) · "
               f"[Download and installation guide](https://github.com/{repo}/blob/master/docs/en/DOWNLOAD.md)\n\n"
               f"---\n\n## Română\n\n{ro}\n\n## English\n\n{en}\n"
           )
           open("notes.md", "w", encoding="utf-8").write(notes)
-      - name: Create the release
+      # A draft: `python installer/publica.py v$VERSION` signs it and publishes it.
+      - name: Create the draft release
         run: |
+          files="ArhivaNotariala-Setup.exe ArhivaNotariala-Docker-Setup.exe"
           if gh release view "v$VERSION" >/dev/null 2>&1; then
-            gh release upload "v$VERSION" ArhivaNotariala-Setup.exe --clobber
+            gh release upload "v$VERSION" $files --clobber
           elif [ "${{ needs.version.outputs.prerelease }}" = "true" ]; then
-            gh release create "v$VERSION" ArhivaNotariala-Setup.exe --title "Arhiva Notarială $VERSION" --notes-file notes.md --prerelease
+            gh release create "v$VERSION" $files --title "Arhiva Notarială $VERSION" --notes-file notes.md --draft --prerelease
           else
-            gh release create "v$VERSION" ArhivaNotariala-Setup.exe --title "Arhiva Notarială $VERSION" --notes-file notes.md --latest
+            gh release create "v$VERSION" $files --title "Arhiva Notarială $VERSION" --notes-file notes.md --draft
           fi

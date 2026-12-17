@@ -72,7 +72,7 @@ def test_changes_from_the_app_page_are_allowed(client, tmp_path):
 def test_health_is_open(client):
     r = client.get("/api/health")
     assert r.status_code == 200
-    assert set(r.json()) == {"ok", "version", "documents", "chunks", "archive_open", "llm_provider"}
+    assert set(r.json()) == {"ok", "version", "documents", "chunks", "archive_open", "llm_provider", "search_model", "llm_download"}
 
 
 # --- upload and ingestion -----------------------------------------------------
@@ -366,6 +366,49 @@ def test_jpg_is_ocred(client, tmp_path):
     with get_conn() as conn:
         n = conn.execute("SELECT COUNT(*) FROM chunks_fts WHERE chunks_fts MATCH 'dorpsstraat'").fetchone()[0]
     assert n == 1
+
+
+@pytest.mark.skipif(not has_ocr(), reason="Tesseract is not installed")
+def test_only_scanned_pages_are_recognised_and_page_sizes_are_kept(tmp_path):
+    from app.ingest.extract import extract_pages, scanned_pages
+    from app.ingest.ocr import run_ocr
+
+    typed, scan = tmp_path / "typed.pdf", tmp_path / "scan.pdf"
+    text_pdf(["CONTRACT DE VANZARE\nVanzatorul Ion Popescu vinde apartamentul din Cluj."], typed)
+    scanned_pdf(["PROCURA\nElena Popa imputerniceste pe fiul ei pentru succesiune."], scan)
+    mixed = pdfium.PdfDocument.new()
+    for src in (typed, scan):
+        d = pdfium.PdfDocument(src)
+        mixed.import_pages(d)
+        d.close()
+    view = tmp_path / "view.pdf"
+    mixed.save(view)
+    mixed.close()
+    before_doc = pdfium.PdfDocument(view)
+    before = [p.get_size() for p in before_doc]
+    before_doc.close()  # Windows cannot replace a file that is still open
+
+    pages = extract_pages(view)
+    assert scanned_pages(pages) == [2]
+    run_ocr(view, "ron+eng", [2])
+    after_doc = pdfium.PdfDocument(view)
+    after = [p.get_size() for p in after_doc]
+    after_doc.close()
+    text = extract_pages(view)
+    assert text[0] == pages[0]  # the typed page is copied unchanged
+    assert "imputerniceste" in text[1].lower()
+    assert all(abs(a - b) < 2 for x, y in zip(before, after) for a, b in zip(x, y))
+
+
+def test_missing_tesseract_gives_a_readable_message(tmp_path, monkeypatch):
+    from app.ingest import IngestError
+    from app.ingest.ocr import run_ocr
+
+    path = tmp_path / "scan.pdf"
+    scanned_pdf(["PROCURA"], path)
+    monkeypatch.setenv("TESSERACT_CMD", str(tmp_path / "no-such-tesseract"))
+    with pytest.raises(IngestError, match="nu este instalată"):
+        run_ocr(path, "ron+eng", [1])
 
 
 # --- units ---------------------------------------------------------------------

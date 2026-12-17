@@ -5,9 +5,12 @@ from __future__ import annotations
 import importlib.util
 from pathlib import Path
 
+import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
+# The Docker image has the tests but not the installers.
+pytestmark = pytest.mark.skipif(not (ROOT / "installer").is_dir(), reason="no installer/ folder here")
 
 
 def _prepare():
@@ -45,8 +48,27 @@ def test_windows_scripts_keep_windows_line_endings():
         assert b"\r\n" in data and b"\n" not in data.replace(b"\r\n", b""), script.name
 
 
-def test_installer_script_is_utf8_with_a_byte_order_mark():
+def test_installer_scripts_are_utf8_with_a_byte_order_mark():
     # Inno Setup reads a script without a BOM as ANSI, which would garble the Romanian text.
-    data = (ROOT / "installer" / "ArhivaNotariala.iss").read_bytes()
-    assert data.startswith(b"\xef\xbb\xbf")
-    assert "Arhiva Notarială" in data.decode("utf-8-sig")
+    for script in (ROOT / "installer" / "ArhivaNotariala.iss", ROOT / "installer" / "desktop" / "ArhivaNotariala.iss"):
+        data = script.read_bytes()
+        assert data.startswith(b"\xef\xbb\xbf"), script
+        assert "Arhiva Notarială" in data.decode("utf-8-sig")
+
+
+def test_no_code_line_starts_like_a_preprocessor_directive():
+    # In [Code], a line starting with "#" is read as an Inno preprocessor directive (#13#10 ...).
+    for script in (ROOT / "installer" / "ArhivaNotariala.iss", ROOT / "installer" / "desktop" / "ArhivaNotariala.iss"):
+        code = script.read_text(encoding="utf-8-sig").split("[Code]", 1)[1]
+        assert not [line for line in code.splitlines() if line.lstrip().startswith("#")], script
+
+
+def test_the_desktop_installer_never_touches_the_data_folder():
+    # Settings, the index and an optional .env live in %LOCALAPPDATA%\ArhivaNotariala; the program
+    # in %LOCALAPPDATA%\Programs\ArhivaNotariala. Updates and uninstalling must leave the first alone.
+    text = (ROOT / "installer" / "desktop" / "ArhivaNotariala.iss").read_text(encoding="utf-8-sig")
+    assert "DefaultDirName={localappdata}\\Programs\\ArhivaNotariala" in text
+    assert "PrivilegesRequired=lowest" in text
+    assert "[UninstallDelete]" not in text
+    deletes = text.split("[InstallDelete]", 1)[1].split("\n[", 1)[0]
+    assert all("{app}" in line for line in deletes.splitlines() if line.startswith("Type:"))

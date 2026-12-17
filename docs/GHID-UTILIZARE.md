@@ -38,8 +38,13 @@ Aplicația are patru file, în bara de sus: **Căutare**, **Adăugare fișiere**
 
 ## 2. Deschiderea aplicației
 
-Faceți dublu-clic pe scurtătura **Arhiva Notarială** de pe Desktop, sau deschideți în browser
-adresa **<http://127.0.0.1:8000>**. Funcționează în Chrome, Edge, Firefox și Safari.
+Faceți dublu-clic pe scurtătura **Arhiva Notarială** de pe Desktop. Pe Windows, aplicația se
+deschide în fereastra ei; închiderea ferestrei o oprește (dacă se procesează încă spețe, rămâne
+lângă ceas până termină). Versiunea cu Docker și cea pentru Mac se deschid în browser, la adresa
+**<http://127.0.0.1:8000>** (Chrome, Edge, Firefox sau Safari).
+
+Pe Windows, versiunile noi se instalează singure la pornire. Ele pot fi oprite sau căutate
+acum din **Setări › Actualizări**.
 
 Nu este nevoie de parolă: aplicația poate fi deschisă doar de pe calculatorul pe care este
 instalată. Blocați calculatorul (Windows: tasta Windows + L; Mac: Ctrl+Cmd+Q) când vă
@@ -313,7 +318,10 @@ Implicit, aplicația folosește folderul *Arhiva Notarială* din locația **Aces
 1. În **Setări**, secțiunea **Arhiva**, apăsați **Schimbă folderul…**.
 2. Sus apar locațiile disponibile: **Acest calculator** și, dacă a fost configurat, NAS-ul
    biroului. Deschideți un folder cu un clic; **Înapoi la folderul părinte** urcă un nivel.
-   Folderele marcate *arhivă* au mai fost folosite de aplicație.
+   Folderele marcate *arhivă* au mai fost folosite de aplicație. În programul pentru Windows,
+   **+ Locație de rețea** adaugă NAS-ul: adresa lui (de exemplu `\\192.168.2.5\Agnes`) și, dacă
+   cere, utilizatorul și parola NAS-ului; **Elimină locația din listă** o scoate din listă, fără
+   să atingă ceva pe NAS.
 3. Pentru o arhivă nouă, scrieți un nume în caseta de jos și apăsați **Creează folderul**.
 4. Apăsați **Deschide acest folder**. Un folder care nu este încă arhivă devine una nouă, goală
    (aplicația cere confirmare).
@@ -343,8 +351,8 @@ inițial.
 
 ### Arhiva pe NAS (mai multe calculatoare)
 
-Dacă biroul are un NAS configurat (vedeți
-[Ghidul de instalare](INSTALARE.md#11-arhiva-pe-nas)), aplicația se instalează pe fiecare
+Dacă biroul are un NAS (adăugat ca locație de rețea, ca mai sus, sau configurat în versiunea cu
+Docker: vedeți [Ghidul de instalare](INSTALARE.md#11-arhiva-pe-nas)), aplicația se instalează pe fiecare
 calculator și fiecare deschide **același folder** de pe NAS. Atunci:
 
 - fiecare calculator vede spețele adăugate de celelalte, în cel mult un minut; butonul

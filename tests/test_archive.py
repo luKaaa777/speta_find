@@ -324,3 +324,44 @@ def test_folders_this_user_cannot_open_do_not_break_the_chooser(client):
         assert r.status_code == 503 and "nu poate fi citit" in r.json()["error"]["message"]
     finally:
         locked.chmod(0o755)
+
+
+def test_desktop_network_locations_can_be_added_and_removed(client, settings, tmp_path):
+    nas = tmp_path / "nas-share"
+    (nas / "Spețe vechi").mkdir(parents=True)
+
+    r = client.post("/api/archive/locations", json={"path": str(nas), "label": "NAS"})
+    assert r.status_code == 403  # the Docker version keeps its locations in .env
+
+    settings.desktop = True
+    assert client.get("/api/archive").json()["can_add_locations"] is True
+    r = client.post("/api/archive/locations", json={"path": str(tmp_path / "missing"), "label": "NAS"})
+    assert r.status_code == 503 and "Memorează acreditările" in r.json()["error"]["message"]
+
+    r = client.post("/api/archive/locations", json={"path": str(nas) + "/", "label": "NAS"})
+    assert r.status_code == 200
+    data = r.json()
+    assert data["location"]["label"] == "NAS" and [f["name"] for f in data["folders"]] == ["Spețe vechi"]
+    added = next(root for root in data["roots"] if root["label"] == "NAS")
+    assert added["removable"] and added["available"]
+    assert not data["roots"][0]["removable"]  # this computer's own location stays
+
+    # Adding it again does not make a second entry.
+    client.post("/api/archive/locations", json={"path": str(nas), "label": "Alt nume"})
+    assert [r["label"] for r in client.get("/api/archive/browse").json()["roots"]].count("NAS") == 1
+
+    r = client.post("/api/archive/open", json={"root": added["index"], "path": "Spețe vechi"})
+    assert r.status_code == 200 and r.json()["location"]["display"] == "NAS › Spețe vechi"
+
+    r = client.delete(f"/api/archive/locations/{added['index']}")
+    assert r.status_code == 200
+    assert "NAS" not in [r["label"] for r in r.json()["roots"]]
+    assert (nas / "Spețe vechi").is_dir()  # nothing on the share is touched
+    assert client.delete("/api/archive/locations/0").status_code == 400
+
+
+def test_network_addresses_are_written_the_windows_way():
+    assert archive.normalize_location("//192.168.2.5/Agnes/") == "\\\\192.168.2.5\\Agnes"
+    assert archive.normalize_location("smb://nas/ocpi/Spețe") == "\\\\nas\\ocpi\\Spețe"
+    assert archive.normalize_location('"\\\\nas\\Agnes\\"') == "\\\\nas\\Agnes"
+    assert archive.normalize_location("z:") == "z:\\"

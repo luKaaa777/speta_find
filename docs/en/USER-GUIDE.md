@@ -45,8 +45,13 @@ of the open archive folder (see [section 8](#8-the-archive-folder)) and the
 
 ## 2. Opening the app
 
-Double-click the **Arhiva Notarială** shortcut on the desktop, or open
-**<http://127.0.0.1:8000>** in the browser. It works in Chrome, Edge, Firefox and Safari.
+Double-click the **Arhiva Notarială** shortcut on the desktop. On Windows, the app opens in its
+own window; closing the window stops it (if spețe are still being processed, it stays next to the
+clock until it is done). The Docker version and the Mac version open in the browser, at
+**<http://127.0.0.1:8000>** (Chrome, Edge, Firefox or Safari).
+
+On Windows, new versions install themselves at start-up. They can be turned off, or looked for
+now, in **Setări › Actualizări** (Settings › Updates).
 
 There is no password: the app can only be opened from the computer it is installed on. Lock the
 computer (Windows: Windows key + L; Mac: Ctrl+Cmd+Q) when you step away, so that no one else can
@@ -326,7 +331,10 @@ computer) location: the `arhive` folder inside the app folder.
 2. The available locations are at the top: **Acest calculator** (This computer) and, if one was
    set up, the office NAS. Click a folder to open it; **Înapoi la folderul părinte** (Back to the
    parent folder) goes up one level. Folders marked *arhivă* (archive) have been used by the app
-   before.
+   before. In the Windows program, **+ Locație de rețea** (network location) adds the NAS: its
+   address (for example `\\192.168.2.5\Agnes`) and, if it asks, the NAS's user name and password;
+   **Elimină locația din listă** (remove the location from the list) takes it off the list without
+   touching anything on the NAS.
 3. For a new archive, type a name in the box at the bottom and press **Creează folderul**
    (Create folder).
 4. Press **Deschide acest folder** (Open this folder). A folder that is not an archive yet
@@ -357,8 +365,8 @@ original name and place.
 
 ### The archive on a NAS (several computers)
 
-If the office has a NAS set up (see the
-[Installation guide](INSTALLATION.md#11-archive-on-a-nas)), the app is installed on every
+If the office has a NAS (added as a network location, as above, or set up in the Docker version:
+see the [Installation guide](INSTALLATION.md#11-archive-on-a-nas)), the app is installed on every
 computer and each one opens **the same folder** on the NAS. Then:
 
 - every computer sees the spețe the others add within a minute; **Sincronizează acum** (Sync

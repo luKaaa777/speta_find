@@ -9,7 +9,13 @@ for the notary office: [Download and installation](DOWNLOAD.md).
 The app's interface and its scripts use Romanian names; this guide gives the English meaning
 in parentheses the first time each one appears.
 
+On **Windows** the app installs as an ordinary program, without Docker: see
+[The Windows program](#the-windows-program-without-docker). The rest of this guide describes the
+**Docker version**, used on macOS and Linux and, if preferred, on Windows.
+
 ## Contents
+
+- [The Windows program (without Docker)](#the-windows-program-without-docker)
 
 1. [Before you start](#1-before-you-start)
 2. [Installing Docker](#2-installing-docker)
@@ -26,6 +32,57 @@ in parentheses the first time each one appears.
 13. [Uninstalling](#13-uninstalling)
 14. [Troubleshooting](#14-troubleshooting)
 15. [Useful commands](#15-useful-commands)
+
+---
+
+## The Windows program (without Docker)
+
+`ArhivaNotariala-Setup.exe` installs the app for the current Windows user, without administrator
+rights: a program with its own window (Microsoft Edge WebView2), with text recognition (Tesseract,
+Romanian, English and Dutch) included. The steps for the office are in the
+[Download guide](DOWNLOAD.md#2-installing-on-windows).
+
+| | |
+|---|---|
+| System | Windows 10 (1809 or newer) or Windows 11, 64-bit; 8 GB RAM (16 recommended); 10 GB free |
+| The program | `%LOCALAPPDATA%\Programs\ArhivaNotariala` (replaced by every update) |
+| This computer's data | `%LOCALAPPDATA%\ArhivaNotariala`: the local index copy, settings, the search model (`modele`), the log (`jurnal\aplicatie.log`) and, optionally, a `.env` file |
+| The spețe | in the archive folder, by default `Documents\Arhiva Notarială`, or on a NAS |
+| The language model | Ollama, installed optionally by the installer; the `gemma3:4b` model is downloaded at the first start |
+
+The installer, updates and uninstalling **never touch** this computer's data, the `.env` file in
+it or the archive folder: a new installation uses them again.
+
+**First start.** The search model (1.1 GB, once) and the language model (about 3 GB) are
+downloaded; a band under the menu shows the progress. Keyword search works at once.
+
+**Updates.** Once a day the program checks the versions published on GitHub, downloads a new one
+in the background and installs it at the next start, with a progress window. Only versions signed
+by the author are accepted (the program checks the key). Turn them off in **Setări › Actualizări**
+(Settings › Updates) or with `ACTUALIZARI_AUTOMATE=0` in `.env`.
+
+**Archive on a NAS.** From **Setări › Arhiva › Schimbă folderul… › + Locație de rețea** (Settings ›
+Archive › change folder › network location): the address (`\\192.168.2.5\Agnes`) and, if the NAS
+asks, its user name and password. Windows keeps them (Credential Manager), as with “Remember my
+credentials” in Explorer. Mapped network drives (`Z:`) appear by themselves. See also
+[section 11](#11-archive-on-a-nas).
+
+**Backups.** The archive folder holds the spețe, titles, dates and index: a copy of it on an
+external disk is a complete backup and opens directly in the app. This computer's data is rebuilt
+from the folder.
+
+**From the Docker version.** The installer can uninstall the Docker version (Windows asks for an
+administrator's confirmation). At its first start the program opens the archive that version used
+and takes over the NAS, with its user name and password, from `C:\ArhivaNotariala\.env`. The
+`C:\ArhivaNotariala` folder, with the spețe and backups, stays. Docker Desktop can then be
+uninstalled from Windows Settings if nothing else uses it.
+
+**Advanced configuration.** A `.env` file in `%LOCALAPPDATA%\ArhivaNotariala` takes the same
+variables as the Docker version ([section 12](#12-advanced-configuration)), for example
+`OCR_LANGS=ron+eng+nld`; the address and port are chosen by the program.
+
+**Uninstalling.** Windows Settings › Apps › Arhiva Notarială › Uninstall. To remove everything, then
+also delete `%LOCALAPPDATA%\ArhivaNotariala`; the archive folder stays until you delete it.
 
 ---
 
@@ -141,9 +198,10 @@ docker compose version
 
 ## 3. Downloading the app
 
-> **Windows: the simplest way.** The **ArhivaNotariala-Setup.exe** installer also installs
-> Docker Desktop if it is missing, and does steps 2–4 by itself: see the
-> [Download and installation guide](DOWNLOAD.md). The app goes into `C:\ArhivaNotariala`, with
+> **Windows.** The program without Docker, **ArhivaNotariala-Setup.exe**, is described
+> [above](#the-windows-program-without-docker). For the Docker version, the
+> **ArhivaNotariala-Docker-Setup.exe** installer (on the same releases page) also installs Docker
+> Desktop if it is missing, and does steps 2–4 by itself. The app goes into `C:\ArhivaNotariala`, with
 > the same scripts and folders as below, so the rest of this guide applies to it too. The steps
 > below are for installing from source (macOS, Linux or Windows).
 
@@ -344,7 +402,8 @@ Nothing is processed again. The settings (language model, API key) are then set 
 
 ## 9. Updating to a new version
 
-**Installed with ArhivaNotariala-Setup.exe:** download the new `ArhivaNotariala-Setup.exe` and
+**The Windows program** updates itself. **Installed with ArhivaNotariala-Docker-Setup.exe:**
+download the new `ArhivaNotariala-Docker-Setup.exe` and
 run it. It makes a backup first, then replaces the app; the new version is downloaded at the
 next start. The steps below are for a source installation.
 
@@ -488,7 +547,7 @@ computers, install the app on each one and use an archive on a NAS
 
 ## 13. Uninstalling
 
-**Installed with ArhivaNotariala-Setup.exe:** Windows Settings → **Apps** → **Arhiva
+**Installed with ArhivaNotariala-Docker-Setup.exe:** Windows Settings → **Apps** → **Arhiva
 Notarială** → **Uninstall**. The app is stopped and its files are removed; the spețe
 (`C:\ArhivaNotariala\arhive`), the backups and the data volume are kept. The app's Docker
 images (about 5 GB) can be removed in Docker Desktop → **Images**.

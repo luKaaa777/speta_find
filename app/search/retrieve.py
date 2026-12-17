@@ -7,7 +7,7 @@ import re
 import sqlite3
 from dataclasses import dataclass, field
 
-from ..embeddings import get_embedder, get_index
+from ..embeddings import ModelUnavailable, get_embedder, get_index
 from .parse import ParsedQuery
 
 PER_LIST = 50
@@ -88,7 +88,10 @@ def vector_search(text: str, limit: int = PER_LIST) -> list[int]:
     index.sync()
     if len(index) == 0:
         return []
-    vec = get_embedder().embed_query(text)
+    try:
+        vec = get_embedder().embed_query(text)
+    except ModelUnavailable:
+        return []  # keyword search still answers while the model cannot be fetched
     return [cid for cid, _ in index.search(vec, limit)]
 
 

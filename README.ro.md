@@ -72,9 +72,9 @@ Arhiva Notarială a fost gândită pentru secretul profesional:
 |---|---|---|
 | Sistem de operare | Windows 10/11 (64 de biți), macOS sau Linux | Windows 11, macOS recent, Ubuntu 22.04+ |
 | Memorie (RAM) | 8 GB | 16 GB |
-| Spațiu liber pe disc | 25 GB + fișierele arhivei | 50 GB sau mai mult |
+| Spațiu liber pe disc | 10 GB (25 GB cu Docker) + fișierele arhivei | 50 GB sau mai mult |
 | Placă video | nu este necesară | NVIDIA: căutări în câteva secunde |
-| Programe | [Docker Desktop](https://www.docker.com/products/docker-desktop/) (Windows, macOS) sau Docker Engine (Linux) | |
+| Programe | Windows: nimic altceva. macOS: [Docker Desktop](https://www.docker.com/products/docker-desktop/); Linux: Docker Engine | |
 | Internet | doar la instalare și la actualizări | |
 
 Fără placă video, modelul local are nevoie de aproximativ un minut pentru o căutare și
@@ -82,9 +82,9 @@ pentru fiecare fișier nou. Detalii în [Ghidul de instalare](docs/INSTALARE.md#
 
 ## Instalare rapidă
 
-**Windows:** descărcați **[ArhivaNotariala-Setup.exe](https://github.com/luKaaa777/speta_find/releases/latest/download/ArhivaNotariala-Setup.exe)** și rulați-l. Programul
-instalează și Docker Desktop, dacă lipsește, și creează scurtătura **Arhiva Notarială** pe
-Desktop. Pașii, explicați pentru biroul notarial, sunt în
+**Windows:** descărcați **[ArhivaNotariala-Setup.exe](https://github.com/luKaaa777/speta_find/releases/latest/download/ArhivaNotariala-Setup.exe)** și rulați-l. Aplicația
+se instalează ca program obișnuit, fără Docker și fără drepturi de administrator, și se
+actualizează singură. Pașii, explicați pentru biroul notarial, sunt în
 **[Ghidul de descărcare și instalare](docs/DESCARCARE.md)**.
 
 **macOS și Linux** (sau Windows, din codul sursă):

@@ -24,18 +24,15 @@ The app, its installer and its scripts are in Romanian. On-screen labels are giv
 
 Check that you have:
 
-- [ ] a computer with **Windows 10 (version 22H2) or Windows 11, 64-bit**, or a **Mac**;
+- [ ] a computer with **Windows 10 or Windows 11, 64-bit**, or a **Mac**;
 - [ ] at least **8 GB of memory (RAM)**; 16 GB is better;
-- [ ] at least **25 GB free** on the disk, plus the space the spețe take;
-- [ ] **internet**: installation downloads about 8 GB;
-- [ ] an **administrator account** on the computer;
-- [ ] about **an hour**, most of it waiting.
+- [ ] at least **10 GB free** on the disk, plus the space the spețe take;
+- [ ] **internet** during installation and the first start: about 5 GB is downloaded (the
+  search model and the language model);
+- [ ] about **half an hour**, most of it waiting.
 
-After installation the app works **without internet**, and the spețe never leave the office.
-
-Arhiva Notarială runs in **Docker Desktop**, a program that is free for companies with fewer
-than 250 employees and under USD 10 million in annual revenue. On Windows, the installer installs
-it by itself if it is missing.
+On Windows you do **not** need an administrator account, Docker or a restart. After installation
+the app works **without internet**, and the spețe never leave the office.
 
 ---
 
@@ -52,35 +49,35 @@ If the browser says the file *isn't commonly downloaded*, choose **Keep**; in Ed
 
 ### Step 2. Run it
 
-1. Open the downloaded file (from the corner of the browser or from the **Downloads** folder).
+1. Open the downloaded file (from the corner of the browser or the **Downloads** folder).
 2. If **Windows protected your PC** appears, click **More info**, then **Run anyway**. The
-   message appears because the installer has no digital signature yet; it is safe.
-3. When asked *Do you want to allow this app to make changes?*, click **Yes**.
-4. Tick **Accept licența** (I accept the licence), then click **Continuă** (Next) and
-   **Instalează** (Install).
-
-If Docker Desktop is not installed, the installer downloads and installs it (5–10 minutes). At
-the end it asks to **restart the computer**: leave *Da, repornește calculatorul acum* (Yes,
-restart now) ticked and click **Finalizează** (Finish). If Docker Desktop was already installed,
-no restart is needed.
+   message appears because the program has no digital signature yet; it is safe.
+3. Tick **Accept licența** (I accept the licence) and click **Continuă** (Next).
+4. Leave **Instalează Ollama** (install Ollama, for the local language model) ticked. If the
+   older Docker version is on the computer, also leave **Dezinstalează versiunea veche**
+   (uninstall the old version) ticked: its spețe open in the new program, and Windows asks for
+   one confirmation.
+5. Click **Instalează** (Install), then **Finalizează** (Finish).
 
 ### Step 3. The first start
 
-1. Double-click the **Arhiva Notarială** shortcut on the desktop.
-2. A black window opens and shows the progress. **Do not close it.** The first time, the app
-   starts Docker Desktop and downloads the app and the language model (about 7 GB): this takes
-   15–30 minutes, depending on the internet speed.
-3. If the Docker Desktop window opens and asks you to sign in, choose **Skip** or **Continue
-   without signing in**: no account is needed. That window can be closed.
-4. At the end, Arhiva Notarială opens in the browser.
+1. The app opens by itself at the end; otherwise double-click the **Arhiva Notarială** shortcut
+   on the desktop.
+2. The first time, a blue band under the menu shows the download of the search model and then of
+   the language model (about 4 GB in all, 10–30 minutes). Keyword search already works; spețe
+   added meanwhile are processed right after the download.
+3. The spețe are kept in the **Documents › Arhiva Notarială** folder. For a NAS, see
+   [Good to know](#5-good-to-know).
 
-From then on, the desktop shortcut starts the app in a few seconds.
+From then on the shortcut starts the app in a few seconds, and new versions install themselves.
 
 ---
 
 ## 3. Installing on a Mac
 
-There is no installer for the Mac yet; the steps are:
+There is no installer for the Mac yet, and the app runs in **Docker Desktop**, a program that is
+free for companies with fewer than 250 employees and under USD 10 million in annual revenue. The
+steps are below; the Mac needs an administrator account.
 
 1. **Docker Desktop.** Find the processor type: Apple menu → **About This Mac**: **Apple
    M1/M2/M3/M4…** or **Intel**. Download the matching version from
@@ -120,21 +117,27 @@ Done! How to use the app is explained in the [User guide](USER-GUIDE.md).
 
 ## 5. Good to know
 
-- **Where the spețe are.** In `C:\ArhivaNotariala\arhive` (Mac: `ArhivaNotariala/arhive`). On
-  Windows, Start menu → **Arhiva Notarială** → **Folderul cu spețe** (the spețe folder) opens it.
-  Do not delete this folder.
-- **Backups.** At least once a week: Start menu → **Arhiva Notarială** → **Copie de siguranță**
-  (backup) (Mac: `bash ~/ArhivaNotariala/scripts/linux-macos/backup.sh`). The copy appears in
-  the `backups` folder; keep it on an external drive as well. See
-  [Backups](INSTALLATION.md#8-backups-and-restore).
-- **New versions (Windows).** Download **ArhivaNotariala-Setup.exe** again from the link in
-  step 1 and run it. It makes a backup first; the spețe and settings are kept. (Mac: see
-  [Updating](INSTALLATION.md#9-updating-to-a-new-version).)
-- **Several computers.** For several computers to work with the same archive, install the app on
-  each one and put the archive on the office NAS: see
+- **Where the spețe are.** In the archive folder: on Windows usually **Documents › Arhiva
+  Notarială** (with the Docker version: `C:\ArhivaNotariala\arhive`; Mac: `ArhivaNotariala/arhive`).
+  The open folder is shown in **Setări › Arhiva** (Settings › Archive). Do not delete its hidden
+  `.arhiva` subfolder: it holds the titles, dates and search index.
+- **Backups.** The archive folder holds everything: copy it to an external disk at least once a
+  week. A copy opens at once, from **Setări › Arhiva › Schimbă folderul…** (change folder),
+  without processing again. (Docker version and Mac: see
+  [Backups](INSTALLATION.md#8-backups-and-restore).)
+- **Archive on a NAS.** In **Setări › Arhiva** click **Schimbă folderul…**, then
+  **+ Locație de rețea** (network location). Type the NAS address (for example
+  `\\192.168.2.5\Agnes`) and, if the NAS asks for one, its user name and password (not the
+  computer's); Windows remembers them. Then choose the archive folder and click **Deschide acest
+  folder** (open this folder). Mapped network drives, such as `Z:`, appear in the list by
+  themselves. Install the app on every computer and open the same folder on each: see
   [Archive on a NAS](INSTALLATION.md#11-archive-on-a-nas).
-- **Uninstalling (Windows).** Windows Settings → **Apps** → **Arhiva Notarială** →
-  **Uninstall**. The spețe in `C:\ArhivaNotariala\arhive` and the backups stay on the computer.
+- **New versions.** They install themselves when the app starts, after being downloaded in the
+  background. They can be turned off, or looked for now, in **Setări › Actualizări** (updates).
+- **Closing.** Closing the window stops the app. If spețe are still being processed, the app
+  stays next to the clock (the magnifier icon) until it is done.
+- **Uninstalling (Windows).** Windows Settings → **Apps** → **Arhiva Notarială** → **Uninstall**.
+  The spețe in the archive folder and the settings stay; a new installation uses them again.
 
 ---
 
@@ -142,13 +145,13 @@ Done! How to use the app is explained in the [User guide](USER-GUIDE.md).
 
 | Problem | What to do |
 |---|---|
-| The installer says this version of Windows is not supported | Windows 10 version 22H2 or Windows 11, 64-bit, is needed. Update Windows from **Settings → Windows Update** |
-| Docker asks for **virtualization** | Virtualization has to be switched on in the BIOS. See [Installing Docker](INSTALLATION.md#windows) or ask a technician |
-| *WSL 2 installation is incomplete*, or Docker asks to update WSL | Open **PowerShell** as administrator, type `wsl --update`, Enter, then restart the computer |
-| The black window says **Docker Desktop nu a pornit** (Docker Desktop did not start) | Open Docker Desktop from the Start menu, follow the instructions in its window, wait for **Engine running**, then use the shortcut again |
-| You use an account **without administrator rights** and Docker does not start | An administrator has to add you to the *docker-users* group: in PowerShell, as administrator, `net localgroup docker-users ACCOUNT-NAME /add`; then sign out and in again |
-| *Port is already allocated* | Port 8000 is taken by another program. See [Troubleshooting](INSTALLATION.md#14-troubleshooting) |
-| The page does not open right after the computer starts | Wait a minute and use the shortcut again |
+| The app's window stays white or does not open | Microsoft Edge WebView2 is missing: install it from <https://developer.microsoft.com/microsoft-edge/webview2/> (**Evergreen Bootstrapper**) and start the app again |
+| The blue band says the search model **could not be downloaded** | Check the internet connection; the app tries again every minute |
+| **Setări › Testează** (Settings › Test) says Ollama is not running | Start **Ollama** from the Start menu, or install it from <https://ollama.com>, then start the app again |
+| The NAS **cannot be reached** | Check the address (`\\192.168.2.5\Agnes`: the NAS address, then the shared folder's name), that the NAS is on, and that the user name and password are the NAS's |
+| Error **1219** (*multiple connections … by the same user*) | Windows is already connected to the NAS as another user. Restart the computer and add the location again |
+| The antivirus blocks the program | Add the folder `%LOCALAPPDATA%\Programs\ArhivaNotariala` to its exceptions |
 | Everything works, but a search takes almost a minute | Normal on a computer without a graphics card. See [Performance](INSTALLATION.md#7-performance) |
 
-Other problems: [Troubleshooting](INSTALLATION.md#14-troubleshooting).
+The Docker version (`ArhivaNotariala-Docker-Setup.exe`, same page) and the Mac installation have
+their own common problems: [Troubleshooting](INSTALLATION.md#14-troubleshooting).

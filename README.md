@@ -66,13 +66,13 @@ Arhiva Notarială was designed around professional secrecy:
 |---|---|
 | Backend | Python 3.12, FastAPI, background worker with jobs persisted in SQLite (survive restarts) |
 | Storage | A portable archive folder (files under their own names, plus one JSON record, a NumPy vector file and a viewer PDF per document, written atomically) that several computers can share on a NAS; each computer keeps a local SQLite (WAL) + FTS5 copy of the index, synced from the folder every minute; streamed uploads of any size |
-| Retrieval | Hybrid search: BM25 (FTS5) + dense vectors (`multilingual-e5-base`, local), merged with reciprocal rank fusion |
+| Retrieval | Hybrid search: BM25 (FTS5) + dense vectors (`multilingual-e5-base` on ONNX Runtime, local, no PyTorch), merged with reciprocal rank fusion |
 | LLM layer | Pluggable providers: Ollama (local Gemma 3), any OpenAI-compatible API, Anthropic Claude via the official SDK; JSON-schema structured output with graceful fallbacks; per-search model choice |
-| Document pipeline | PDFium (pypdfium2) text extraction, OCRmyPDF/Tesseract for scans, LibreOffice for DOCX, LLM metadata extraction with a regex fallback for Romanian legal date formats |
+| Document pipeline | PDFium (pypdfium2) text extraction, Tesseract for scans (searchable pages rebuilt per scanned page), LibreOffice or Microsoft Word for DOCX, LLM metadata extraction with a regex fallback for Romanian legal date formats |
 | Frontend | Plain HTML, CSS and JavaScript (no build step), all text in one strings file, light/dark theme |
 | Security | No login by design; access restricted to this computer with Host-header (DNS-rebinding) and Origin / Sec-Fetch-Site (cross-site request) checks, strict CSP |
-| Packaging | Docker Compose (app + Ollama); a Windows installer (Inno Setup) that installs Docker Desktop if needed and pulls the image published to GHCR by the release workflow; backup / restore / update scripts for Windows, macOS and Linux |
-| Quality | 110+ automated tests (fake embedder and LLM, run offline in seconds) and a retrieval/answer evaluation on invented Romanian, English and Dutch documents |
+| Packaging | Windows: a desktop program (PyInstaller, pywebview/WebView2, bundled Tesseract) with a per-user Inno Setup installer and Ed25519-signed automatic updates. Elsewhere: Docker Compose (app + Ollama) with the image published to GHCR, a Docker-based Windows installer, and backup / restore / update scripts |
+| Quality | 140+ automated tests (fake embedder and LLM, run offline in seconds, on Linux and Windows), an end-to-end test of the built Windows program and its installer in CI, and a retrieval/answer evaluation on invented Romanian, English and Dutch documents |
 
 More in the [technical documentation](docs/en/TECHNICAL.md).
 
@@ -90,9 +90,9 @@ More in the [technical documentation](docs/en/TECHNICAL.md).
 |---|---|---|
 | Operating system | Windows 10/11 (64-bit), macOS or Linux | Windows 11, a recent macOS, Ubuntu 22.04+ |
 | Memory (RAM) | 8 GB | 16 GB |
-| Free disk space | 25 GB + the archive's files | 50 GB or more |
+| Free disk space | 10 GB (25 GB with Docker) + the archive's files | 50 GB or more |
 | Graphics card | not required | NVIDIA: searches in a few seconds |
-| Software | [Docker Desktop](https://www.docker.com/products/docker-desktop/) (Windows, macOS) or Docker Engine (Linux) | |
+| Software | Windows: nothing else. macOS: [Docker Desktop](https://www.docker.com/products/docker-desktop/); Linux: Docker Engine | |
 | Internet | only for installation and updates | |
 
 Without a graphics card, the local model needs about a minute per search and per new
@@ -100,8 +100,8 @@ file. See [Performance](docs/en/INSTALLATION.md#7-performance).
 
 ## Quick start
 
-**Windows:** download **[ArhivaNotariala-Setup.exe](https://github.com/luKaaa777/speta_find/releases/latest/download/ArhivaNotariala-Setup.exe)** and run it. It also installs
-Docker Desktop if it is missing, and creates an **Arhiva Notarială** shortcut on the desktop.
+**Windows:** download **[ArhivaNotariala-Setup.exe](https://github.com/luKaaa777/speta_find/releases/latest/download/ArhivaNotariala-Setup.exe)** and run it. It installs
+the app as an ordinary program, without Docker or administrator rights, and it updates itself.
 The steps, explained for the notary office, are in the
 **[Download and installation guide](docs/en/DOWNLOAD.md)**.
 

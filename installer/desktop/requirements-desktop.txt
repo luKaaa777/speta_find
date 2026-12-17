@@ -1,0 +1,4 @@
+# The desktop program on Windows, on top of ../../requirements.txt.
+pywebview>=5,<7      # the window, on Microsoft Edge WebView2 (BSD-3-Clause)
+pystray==0.19.5      # icon next to the clock while spețe are processed (LGPL-3.0; shipped as .py files)
+pyinstaller>=6.10,<7 # builds ArhivaNotariala.exe (GPL-2.0 with an exception for the programs it builds)

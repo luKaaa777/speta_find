@@ -1,4 +1,5 @@
-﻿; Arhiva Notarială: Windows installer (Inno Setup 6.4 or newer).
+﻿; Arhiva Notarială: Windows installer of the Docker version (Inno Setup 6.4 or newer).
+; The desktop program, without Docker, has its own installer: installer\desktop\ArhivaNotariala.iss.
 ; Built by .github/workflows/release.yml, from the repository root:
 ;   python installer/prepare.py --image ghcr.io/lukaaa777/speta_find:X.Y.Z
 ;   iscc /DAppVersion=X.Y.Z[-rc.N] /DFileVersion=X.Y.Z installer\ArhivaNotariala.iss
@@ -42,7 +43,7 @@ ArchitecturesInstallIn64BitMode=x64os
 MinVersion=10.0.19045
 LicenseFile=LICENSE.txt
 OutputDir=Output
-OutputBaseFilename=ArhivaNotariala-Setup
+OutputBaseFilename=ArhivaNotariala-Docker-Setup
 SetupIconFile=arhiva.ico
 UninstallDisplayIcon={app}\arhiva.ico
 UninstallDisplayName={#AppName}

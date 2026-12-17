@@ -3,16 +3,14 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
-    HF_HOME=/opt/hf \
-    HF_HUB_DISABLE_TELEMETRY=1 \
+    MODELS_DIR=/opt/modele \
     TOKENIZERS_PARALLELISM=false
 
-# OCR (Tesseract with Romanian, English and Dutch data, Ghostscript for ocrmypdf) and
-# LibreOffice for DOCX -> PDF. Fonts so converted Word files look right.
+# OCR (Tesseract with Romanian, English and Dutch data) and LibreOffice for DOCX -> PDF.
+# Fonts so converted Word files look right.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       tesseract-ocr tesseract-ocr-ron tesseract-ocr-eng tesseract-ocr-nld \
-      ghostscript \
       libreoffice-writer-nogui \
       fonts-dejavu-core fonts-liberation2 fonts-crosextra-carlito fonts-crosextra-caladea \
  && rm -rf /var/lib/apt/lists/*
@@ -20,17 +18,13 @@ RUN apt-get update \
 WORKDIR /app
 
 COPY requirements.txt .
-# CPU-only torch keeps the image a few GB smaller than the default CUDA build.
-RUN pip install torch --index-url https://download.pytorch.org/whl/cpu \
- && pip install -r requirements.txt
+RUN pip install -r requirements.txt
 
-# The embedding model is built into the image, so the running app never downloads
-# anything; from here on the Hugging Face libraries are told to stay offline.
-ARG EMBEDDING_MODEL=intfloat/multilingual-e5-base
-RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('${EMBEDDING_MODEL}')" \
- && chmod -R a+rX /opt/hf
-ENV HF_HUB_OFFLINE=1 \
-    TRANSFORMERS_OFFLINE=1
+# The embedding model (ONNX, checked against pinned SHA-256 sums) is built into the
+# image, so the running app never downloads it. Only the modules that fetch it are
+# copied first, so code changes do not download it again.
+COPY app/__init__.py app/config.py app/db.py app/embeddings.py ./app/
+RUN python -m app.embeddings && chmod -R a+rX /opt/modele
 
 COPY app ./app
 COPY tests ./tests

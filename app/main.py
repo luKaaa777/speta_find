@@ -22,7 +22,7 @@ from .archive import ArchiveError
 from .config import get_settings
 from .db import get_conn, init_db, reset_running_jobs
 from .documents import DocumentError
-from .embeddings import get_embedder, get_index
+from .embeddings import ModelUnavailable, get_embedder, get_index, model_status
 from .guard import refusal
 from .ingest.worker import Worker
 from .llm import LLMError, make_llm
@@ -45,6 +45,8 @@ def _preload_models() -> None:
         get_embedder()
         get_index().sync()
         log.info("Embedding model loaded; %d chunks in memory", len(get_index()))
+    except ModelUnavailable:
+        log.warning("Embedding model not available yet; tried again when documents are processed")
     except Exception:
         log.exception("Could not load the embedding model")
 
@@ -148,6 +150,8 @@ def health():
         "chunks": chunks,
         "archive_open": archive.is_open(),
         "llm_provider": load_llm_config().provider,
+        "search_model": model_status(),
+        "llm_download": pull_status() if _pull["running"] else None,
     }
 
 
@@ -179,7 +183,42 @@ def session_info():
         "version": __version__,
         "doc_types": settings.doc_types,
         "llm_provider": load_llm_config().provider,
+        "desktop": settings.desktop,
     }
+
+
+# ---------------------------------------------------------------------------
+# Updates (desktop program only)
+
+def _desktop_data_dir() -> Path:
+    if not get_settings().desktop:
+        raise HTTPException(404)
+    return get_settings().data_dir
+
+
+class AutomaticBody(BaseModel):
+    on: bool
+
+
+@api.get("/updates")
+def updates_status():
+    from . import updater
+
+    return updater.status(_desktop_data_dir())
+
+
+@api.post("/updates/check")
+def updates_check():
+    from . import updater
+
+    return updater.check(_desktop_data_dir())
+
+
+@api.post("/updates/automatic")
+def updates_automatic(body: AutomaticBody):
+    from . import updater
+
+    return updater.set_automatic(_desktop_data_dir(), body.on)
 
 
 @api.post("/documents")
@@ -460,6 +499,23 @@ def archive_new_folder(body: FolderBody):
 @api.post("/archive/open")
 def archive_open(body: FolderBody):
     return archive.open_folder(body.root, body.path)
+
+
+class LocationBody(BaseModel):
+    path: str
+    label: str = ""
+    username: str = ""
+    password: str = ""
+
+
+@api.post("/archive/locations")
+def archive_add_location(body: LocationBody):
+    return archive.add_location(body.path, body.label, body.username, body.password)
+
+
+@api.delete("/archive/locations/{root}")
+def archive_remove_location(root: int):
+    return archive.remove_location(root)
 
 
 @api.post("/archive/sync")

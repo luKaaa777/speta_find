@@ -6,6 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
   <title>Arhiva Notarială</title>
   <script src="/static/theme.js"></script>
+  <link rel="icon" href="/static/arhiva.ico">
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
@@ -34,6 +35,7 @@
         <span class="theme-switch-track" aria-hidden="true"><span class="theme-switch-knob"></span></span>
       </button>
     </header>
+    <p id="model-banner" class="notice model-banner" role="status" hidden></p>
 
     <!-- Search -->
     <section id="tab-search" class="tab" hidden>
@@ -125,6 +127,19 @@
           <h3 data-i18n="archive.pickerHeading"></h3>
           <p class="muted small" data-i18n="archive.pickerHelp"></p>
           <div id="picker-roots" class="picker-roots" role="tablist"></div>
+          <div id="picker-add-location" class="picker-add" hidden>
+            <label for="location-path" data-i18n="archive.locationPath"></label>
+            <p class="muted small" data-i18n="archive.locationHelp"></p>
+            <div class="row">
+              <input id="location-path" autocomplete="off" spellcheck="false" placeholder="\\192.168.2.5\Agnes">
+              <input id="location-label" autocomplete="off" data-i18n-placeholder="archive.locationLabel">
+            </div>
+            <div class="row">
+              <input id="location-user" autocomplete="off" spellcheck="false" data-i18n-placeholder="archive.locationUser">
+              <input id="location-password" type="password" autocomplete="new-password" data-i18n-placeholder="archive.locationPassword">
+              <button type="button" id="location-save" class="primary" data-i18n="archive.locationSave"></button>
+            </div>
+          </div>
           <p id="picker-location" class="picker-location"></p>
           <ul id="picker-folders" class="picker-folders"></ul>
           <div class="row">
@@ -196,6 +211,16 @@
           <button type="submit" class="primary" data-i18n="settings.save"></button>
         </div>
       </form>
+
+      <div id="updates" class="updates" hidden>
+        <h2 data-i18n="updates.heading"></h2>
+        <label class="check"><input type="checkbox" id="updates-automatic"> <span data-i18n="updates.automatic"></span></label>
+        <p id="updates-status" class="muted small"></p>
+        <p id="updates-error" class="error small" hidden></p>
+        <div class="dialog-actions left">
+          <button type="button" id="updates-check" data-i18n="updates.check"></button>
+        </div>
+      </div>
       <p id="app-version" class="muted small version"></p>
     </section>
   </div>

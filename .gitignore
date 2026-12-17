@@ -12,3 +12,6 @@ arhive/
 *.tar.gz
 # Internal build spec, not part of the product
 /Notary document finder MVP build spec.pdf
+# PyInstaller output (installer/desktop/ArhivaNotariala.spec)
+/dist/
+/build/

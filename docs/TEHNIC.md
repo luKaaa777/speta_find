@@ -38,12 +38,13 @@ setările calculatorului:
 | Server web și API | FastAPI, uvicorn |
 | Interfață | HTML, CSS și JavaScript simplu (fără build), în `app/static/` |
 | Bază de date | SQLite în mod WAL, cu FTS5 (`unicode61 remove_diacritics 2`) pentru căutarea după cuvinte |
-| Căutare după sens | `intfloat/multilingual-e5-base` (sentence-transformers, local), căutare vectorială în NumPy |
+| Căutare după sens | `intfloat/multilingual-e5-base`, exportul lui ONNX rulat cu ONNX Runtime și `tokenizers` (local, fără PyTorch), căutare vectorială în NumPy |
 | Extragerea textului | PDFium (pypdfium2) |
-| OCR | `ocrmypdf --skip-text` cu Tesseract (`ron+eng`; imaginea Docker are și `nld`) |
-| Conversie Word | LibreOffice (`soffice --headless`) |
+| OCR | Tesseract, apelat direct pentru fiecare pagină scanată (`ron+eng`; imaginea Docker și programul pentru Windows au și `nld`) |
+| Conversie Word | LibreOffice (`soffice --headless`), dacă este instalat (Docker), altfel Microsoft Word prin COM (Windows), altfel text simplu |
 | Model de limbaj | Ollama (local), servicii compatibile OpenAI, sau Anthropic Claude prin SDK-ul oficial |
 | Procesare în fundal | un fir de execuție; sarcinile sunt păstrate în baza de date și supraviețuiesc repornirilor |
+| Programul pentru Windows | PyInstaller, pywebview (Microsoft Edge WebView2), pystray, Inno Setup; actualizări semnate Ed25519 (`cryptography`) |
 
 Cu Docker Compose rulează două containere: `app` (imaginea construită din `Dockerfile`) și
 `ollama` (imaginea oficială `ollama/ollama`, fără port publicat). Folderul `./arhive` de lângă
@@ -54,8 +55,50 @@ sunt în volumul `arhiva-notariala_date` (montat la `/app/data`), iar modelele O
 Numele proiectului Compose este fixat (`name: arhiva-notariala`), ca volumele să rămână aceleași
 indiferent de numele folderului.
 
-Modelul de indexare este inclus în imagine la construire (`HF_HOME=/opt/hf`), iar în timpul
-rulării bibliotecile Hugging Face sunt în mod offline (`HF_HUB_OFFLINE=1`).
+Modelul de indexare este exportul ONNX al `multilingual-e5-base` publicat odată cu modelul, la o
+revizie fixă ale cărei fișiere sunt verificate cu sume SHA-256 (`KNOWN_MODELS` în
+`app/embeddings.py`). Dă aceiași vectori ca varianta sentence-transformers (cosinus 1,000000 pe
+spețe reale), deci arhivele făcute de versiunile anterioare nu se reprocesează. Imaginea Docker
+îl conține (`MODELS_DIR=/opt/modele`); în rest se descarcă o singură dată în `DATA_DIR/modele`,
+cu progresul în `/api/health`. Până atunci, documentele așteaptă în coadă, iar căutarea
+folosește doar cuvintele.
+
+### Programul pentru Windows
+
+`app/desktop.py` rulează aceeași aplicație fără Docker:
+
+- serverul web (uvicorn) într-un fir de execuție, pe `127.0.0.1` și un port liber, afișat într-o
+  fereastră pywebview (WebView2); `--fara-fereastra` pornește doar serverul (folosit în CI);
+- datele acestui calculator în `%LOCALAPPDATA%\ArhivaNotariala` (`DATA_DIR`): `app.db`, `modele/`,
+  `jurnal/aplicatie.log`, `fereastra/` (profilul WebView2), `actualizari/` și un `.env` opțional,
+  citit înaintea valorilor implicite; programul în `%LOCALAPPDATA%\Programs\ArhivaNotariala`;
+- locații: folderul utilizatorului (*Acest calculator*), `C:\ArhivaNotariala\arhive` al versiunii
+  cu Docker, dacă există, locațiile de rețea salvate din alegerea folderului și unitățile de
+  rețea; prima arhivă este `Documente\Arhiva Notarială` (`DEFAULT_ARCHIVE`);
+- utilizatorul și parola NAS-ului introduse la alegerea folderului sunt scrise în depozitul de
+  acreditări Windows cu `CredWriteW` (`app/wincred.py`), ca la „Memorează acreditările” din Explorer;
+- o singură copie odată (un blocaj în folderul de date); a doua pornire îi cere primei, prin
+  `/api/desktop/show` și un jeton nou la fiecare pornire, în `instanta.json`, să-și aducă fereastra în față;
+- închiderea ferestrei oprește programul, în afară de cazul în care sunt sarcini în coadă:
+  atunci fereastra se ascunde, iar o pictogramă lângă ceas arată progresul până se golește coada;
+- la prima pornire, preia arhiva și NAS-ul versiunii cu Docker (`.env` și `docker-arhiva.json`,
+  lăsat de programul de instalare din `/api/archive` al acelei versiuni);
+- pornește Ollama (`ollama serve`) dacă este instalat, dar nu rulează, și descarcă modelul
+  implicit dacă nu este instalat niciun model.
+
+**Actualizări** (`app/updater.py`): o dată pe zi, programul citește ultima versiune de pe GitHub.
+Fiecare versiune are `actualizare.json` (versiunea, numele programului de instalare, mărimea,
+SHA-256) și semnătura lui Ed25519, `actualizare.json.sig`; cheia publică este în `app/updater.py`.
+Programul de instalare este descărcat doar dacă semnătura este validă și versiunea este mai nouă,
+păstrat doar dacă mărimea și SHA-256 corespund, verificat din nou înainte de rulare și pornit la
+următoarea pornire cu `/SILENT /PORNESTE=1`. O actualizare care nu se instalează de două ori este
+lăsată deoparte până la versiunea următoare.
+
+**Programul de instalare** (`installer/desktop/ArhivaNotariala.iss`): pentru utilizatorul curent
+(`PrivilegesRequired=lowest`), deci actualizările nu cer administrator; șterge folderul
+`_internal` al versiunii anterioare înainte de copiere, nu atinge folderul de date, instalează
+WebView2 dacă lipsește, oferă Ollama și oferă dezinstalarea versiunii cu Docker (care cere o
+confirmare de administrator).
 
 ## 2. Structura proiectului
 
@@ -68,13 +111,17 @@ app/
   archive.py         folderul arhivei: formatul, scrierea înregistrărilor, sincronizarea, alegerea folderului
   documents.py       adăugare, listare, editare, ștergere, import (comun pentru interfață și linia de comandă)
   storage.py         fișierele originale (în folderul arhivei, sub numele lor) și copiile pentru vizualizare
-  embeddings.py      modelul e5 și indexul vectorial din memorie
+  embeddings.py      modelul e5 (ONNX Runtime), descărcarea lui și indexul vectorial din memorie
+  desktop.py         programul pentru Windows: fereastra, pictograma de lângă ceas, folderul de date, o singură copie
+  updater.py         actualizările automate, semnate, ale programului pentru Windows
+  wincred.py         utilizatorul și parola NAS-ului în depozitul de acreditări Windows
   import_folder.py   importul unui folder din linia de comandă
   ingest/            procesarea documentelor: conversie, extragere, OCR, detalii, fragmente
   search/            căutarea: interpretarea cererii, regăsire, verificare, ordonare
   llm/               adaptoarele pentru modelele de limbaj și setările lor
   static/            interfața; tot textul afișat este în strings.js
-installer/           programul de instalare pentru Windows (Inno Setup): ArhivaNotariala.iss, prepare.py
+installer/           programele de instalare pentru Windows: versiunea cu Docker (ArhivaNotariala.iss, prepare.py) și
+  desktop/           programul fără Docker (specificația PyInstaller, scriptul Inno Setup); publica.py semnează versiunile
 scripts/
   windows/           instalare, pornire, oprire, backup, restaurare, actualizare (.bat)
   linux-macos/       aceleași, pentru bash
@@ -91,10 +138,12 @@ Fiecare fișier este:
 1. copiat în folderul arhivei, sub numele lui (curățat de caracterele pe care Windows sau un
    NAS nu le acceptă; la un nume existent se adaugă „ (2)”), în bucăți de 1 MB (fără limită de
    mărime), cu calculul SHA-256 pentru detectarea duplicatelor;
-2. convertit într-un PDF pentru vizualizare (LibreOffice pentru DOCX; imaginile sunt puse
-   într-o pagină PDF cu Pillow), într-un folder temporar local, apoi copiat în `.arhiva/`;
-3. citit pagină cu pagină cu PDFium (pypdfium2); dacă vreo pagină are sub 25 de caractere, se rulează
-   `ocrmypdf --skip-text -l ron+eng` și textul se extrage din nou;
+2. convertit într-un PDF pentru vizualizare (DOCX cu LibreOffice sau, pe Windows, cu Microsoft
+   Word, altfel ca text simplu; imaginile sunt puse într-o pagină PDF cu Pillow), într-un folder
+   temporar local, apoi copiat în `.arhiva/`;
+3. citit pagină cu pagină cu PDFium (pypdfium2); fiecare pagină cu sub 25 de caractere este
+   redată la 300 dpi și dată lui Tesseract (`-l ron+eng`), al cărui PDF de o pagină (imaginea, cu
+   textul recunoscut așezat invizibil peste ea) înlocuiește pagina, apoi textul se extrage din nou;
 4. trimis modelului de limbaj (primele 2 pagini și sfârșitul ultimei pagini, unde apare adesea
    data) pentru titlu (problema juridică a speței sau titlul culegerii), dată, părți, adrese și
    numere de referință. Câmpul `doc_type` este încă extras și păstrat, dar nu mai este afișat
@@ -236,8 +285,11 @@ Setările se citesc din variabile de mediu sau din `.env` (vedeți `.env.example
 | `ONLINE_SERVICE` | `gemini` | Una dintre cheile din `ONLINE_SERVICES` sau `custom` |
 | `ONLINE_URL` | gol | Doar pentru `custom`: adresa compatibilă OpenAI, terminată în `/v1` |
 | `ONLINE_API_KEY` / `ONLINE_MODEL` | gol | Pentru modelul online |
-| `EMBEDDING_MODEL` | `intfloat/multilingual-e5-base` | Model sentence-transformers local |
+| `EMBEDDING_MODEL` | `intfloat/multilingual-e5-base` | Un model cu export ONNX în depozitul lui (`onnx/model.onnx`, `onnx/tokenizer.json`); doar cel implicit are fișierele fixate și verificate |
+| `MODELS_DIR` | `DATA_DIR/modele` | Unde sunt păstrate fișierele modelului de indexare (Docker: `/opt/modele`, incluse) |
 | `OCR_LANGS` | `ron+eng` | Limbile Tesseract |
+| `TESSERACT_CMD` | `tesseract` din PATH | Programul Tesseract (programul pentru Windows îl setează la propria copie) |
+| `ACTUALIZARI_AUTOMATE` | `1` | Programul pentru Windows: `0` oprește actualizările automate (și din Setări) |
 | `DOC_TYPES` | deed_of_sale, mortgage_deed, donation_contract, will, … | Tipurile pe care modelul le poate atribui; nu mai sunt afișate în interfață și nu filtrează căutarea |
 | `LOG_QUERIES` | `true` | Salvează căutările în `search_log` |
 
@@ -249,21 +301,20 @@ Tot textul interfeței este în `app/static/strings.js`; mesajele de eroare ale 
 
 ## 7. Rulare fără Docker
 
-Necesită Python 3.11+, `tesseract` (cu datele `ron` și `eng`) și `ghostscript` pentru OCR,
-LibreOffice (`soffice`) pentru fișierele Word și [Ollama](https://ollama.com) pentru modelul
-local.
+Necesită Python 3.11+, `tesseract` (cu datele `ron` și `eng`) pentru OCR, LibreOffice
+(`soffice`) pentru fișierele Word și [Ollama](https://ollama.com) pentru modelul local.
 
 ```bash
 python -m venv .venv
-.venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cpu
 .venv/bin/pip install -r requirements.txt
 cp .env.example .env
 ollama pull gemma3:4b
 .venv/bin/python -m app.main
 ```
 
-La prima pornire se descarcă modelul de indexare (aproximativ 1,1 GB) în memoria cache
-Hugging Face. Fără LibreOffice, fișierele Word se pot vizualiza doar ca text simplu; fără
+La prima pornire se descarcă modelul de indexare (aproximativ 1,1 GB) în `DATA_DIR/modele`.
+`python -m app.desktop` pornește în schimb programul pentru Windows (cu `pip install -r
+installer/desktop/requirements-desktop.txt`). Fără LibreOffice, fișierele Word se pot vizualiza doar ca text simplu; fără
 Tesseract, paginile scanate și imaginile eșuează cu un mesaj clar.
 
 Importul unui folder din afara arhivei: `.venv/bin/python -m app.import_folder /cale/folder`
@@ -337,34 +388,43 @@ Toate rutele răspund doar cererilor locale (secțiunea 5).
 
 1. Actualizați `__version__` în `app/__init__.py` și adăugați o secțiune în `CHANGELOG.md`.
 2. Rulați testele.
-3. Creați o etichetă Git și publicați-o: `git tag v1.2.0 && git push origin v1.2.0`. Pentru o
-   versiune de probă: `v1.2.0-rc.1`.
+3. Creați o etichetă Git și publicați-o: `git tag v1.3.0 && git push origin v1.3.0`. Pentru o
+   versiune de probă: `v1.3.0-rc.1`.
+4. După ce fluxul s-a terminat, semnați și publicați versiunea de pe calculatorul autorului:
+   `python installer/publica.py v1.3.0`.
 
-Fluxul `.github/workflows/release.yml` face restul:
+Fluxul `.github/workflows/release.yml`:
 
 - publică imaginea aplicației la `ghcr.io/lukaaa777/speta_find:<versiune>` (și `latest`, doar
   pentru versiunile finale);
-- construiește `ArhivaNotariala-Setup.exe` pe Windows (`installer/prepare.py` adună fișierele,
-  cu un `docker-compose.yml` care descarcă imaginea în loc s-o construiască; Inno Setup
-  compilează `installer/ArhivaNotariala.iss`) și îl testează: instalare, actualizare și
-  dezinstalare fără Docker (`/NODOCKER=1`), cu verificarea că spețele și `.env` rămân;
-- creează versiunea pe GitHub, cu notele din `CHANGELOG.md` și programul de instalare atașat.
-  Versiunile `-rc` sunt marcate *pre-release*, deci legătura `releases/latest` nu le arată.
+- construiește programul pentru Windows pe Windows: rulează testele acolo, construiește
+  `ArhivaNotariala.exe` cu PyInstaller și Tesseract din Chocolatey, plus datele de limbă
+  `tessdata_fast` 4.1.0, apoi testează programul construit (un PDF scanat, un fișier Word și un PDF
+  cu text adăugate, căutarea, fereastra, a doua pornire) și programul lui de instalare
+  `ArhivaNotariala-Setup.exe` (instalare, actualizare, dezinstalare, reinstalare, cu folderul de
+  date și `.env` păstrate, și repornirea după o actualizare automată);
+- construiește și testează programul de instalare al versiunii cu Docker,
+  `ArhivaNotariala-Docker-Setup.exe` (`installer/prepare.py`, `installer/ArhivaNotariala.iss`,
+  `/NODOCKER=1`);
+- creează pe GitHub o **ciornă** de versiune, cu ambele programe de instalare și notele din
+  `CHANGELOG.md`.
 
-La fiecare modificare a fișierelor programului de instalare, același flux construiește și
-testează programul, fără să publice nimic.
+`installer/publica.py` descarcă programul de instalare din ciornă, scrie și semnează
+`actualizare.json` cu cheia privată (`~/.config/arhiva-notariala/cheie-actualizari.pem` sau
+`ARHIVA_CHEIE`), încarcă ambele fișiere și publică versiunea (versiunile `-rc` ca *pre-release*,
+pe care `releases/latest` și actualizările automate le ignoră). `python installer/publica.py cheie`
+a creat cheia o singură dată și a scris partea ei publică în `app/updater.py`. **Cheia privată
+trebuie păstrată într-o copie de siguranță și nu se dă nimănui și nu se pune în depozit:**
+programele instalate acceptă doar actualizări semnate cu ea, deci fără ea fiecare calculator
+trebuie să instaleze o dată manual versiunea următoare (cu o cheie nouă).
 
-Pachetul de imagini de pe GitHub trebuie să fie **public** (setare făcută o singură dată, în
-*Packages → speta_find → Package settings → Change visibility*), altfel calculatoarele
-clienților nu pot descărca imaginea.
+La fiecare modificare a aplicației sau a programelor de instalare, același flux le construiește
+și le testează pe amândouă, fără să publice nimic. Pachetul de imagini de pe GitHub trebuie să fie
+**public**.
 
-Programul de instalare nu este semnat digital, deci Windows afișează avertismentul SmartScreen
-la prima rulare. Pentru semnare este nevoie de un certificat de semnare a codului, folosit apoi
-în fluxul de lansare.
-
-Clienții care au instalat cu programul de instalare actualizează rulând noul
-`ArhivaNotariala-Setup.exe`; ceilalți dezarhivează noua versiune peste cea veche și rulează
-`actualizeaza` (vedeți [Ghidul de instalare](INSTALARE.md#9-actualizarea-la-o-versiune-nouă)).
+Programele de instalare nu sunt semnate cu un certificat de cod, deci Windows afișează
+avertismentul SmartScreen la prima rulare. (Actualizările automate nu sunt afectate: programul
+verifică propria semnătură.)
 
 ## 12. Limitări cunoscute
 
@@ -395,9 +455,12 @@ Clienții care au instalat cu programul de instalare actualizează rulând noul
 - **NAS.** Testat cu două instanțe Docker pe același folder (montat local), nu încă pe un NAS
   real prin SMB. Dacă NAS-ul nu este accesibil la pornire, containerul nu pornește (Docker nu
   poate monta volumul).
-- **Programul de instalare pentru Windows** este construit și testat automat (fără Docker),
-  dar instalarea Docker Desktop și prima pornire depind de calculator (virtualizare, WSL) și
-  nu au fost încă verificate pe un calculator Windows real. Nu este semnat digital.
-  Imaginea publicată este doar pentru `linux/amd64` (calculatoare Intel/AMD).
+- **Programul pentru Windows** este construit și testat automat pe un server Windows (GitHub
+  Actions), dar nu încă pe un calculator de birou. Conversia fișierelor Word cu Microsoft Word nu
+  este acoperită de aceste teste (acolo nu există Office): fără Word, sau dacă eșuează, textul
+  este păstrat fără aspect. Programele de instalare nu sunt semnate cu un certificat de cod.
+- **Programul de instalare al versiunii cu Docker** este construit și testat automat (fără
+  Docker), dar instalarea Docker Desktop depinde de calculator (virtualizare, WSL). Imaginea
+  publicată este doar `linux/amd64` (calculatoare Intel/AMD).
 - Testat pe Linux x86-64. Imaginea Docker ar trebui să se construiască și pe Windows (WSL 2) și
   pe Mac cu procesor Apple, dar acestea nu au fost încă verificate.

@@ -2,15 +2,22 @@
 
 from __future__ import annotations
 
+import base64
 import html
+import logging
+import os
+import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
 from PIL import Image, ImageOps
 
 from . import IngestError
+
+log = logging.getLogger(__name__)
 
 MIN_IMAGE_DPI = 100
 ASSUMED_DPI = 300
@@ -77,11 +84,77 @@ def _soffice() -> str | None:
     return shutil.which("soffice") or shutil.which("libreoffice")
 
 
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+WORD_TIMEOUT = 180
+
+# Microsoft Word, driven through COM from PowerShell (both come with Windows and Office).
+# The paths arrive in environment variables, so no quoting can go wrong. The script prints
+# the PID of the Word it started, so a hung Word can be stopped; the user's own Word
+# windows are separate instances and are left alone. Macros are disabled and a password
+# is always supplied, so a protected document fails at once instead of asking.
+WORD_SCRIPT = r"""
+$ErrorActionPreference = 'Stop'
+$before = @(Get-Process WINWORD -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
+$word = New-Object -ComObject Word.Application
+$started = Get-Process WINWORD -ErrorAction SilentlyContinue | Where-Object { $before -notcontains $_.Id } | Select-Object -First 1
+if ($started) { [Console]::Out.WriteLine("PID " + $started.Id); [Console]::Out.Flush() }
+try {
+  $word.Visible = $false
+  $word.DisplayAlerts = 0
+  $word.AutomationSecurity = 3
+  $doc = $word.Documents.Open($env:NF_SRC, $false, $true, $false, 'nf-no-password', 'nf-no-password')
+  try { $doc.ExportAsFixedFormat($env:NF_OUT, 17) } finally { $doc.Close(0) }
+} finally {
+  $word.Quit(0)
+  [void][Runtime.InteropServices.Marshal]::ReleaseComObject($word)
+}
+"""
+
+
+def word_to_pdf(src: Path, out: Path) -> bool:
+    """Convert with Microsoft Word on Windows. False when Word is missing or fails."""
+    if sys.platform != "win32" or os.environ.get("NF_NO_WORD"):
+        return False
+    encoded = base64.b64encode(WORD_SCRIPT.encode("utf-16-le")).decode("ascii")
+    env = dict(os.environ, NF_SRC=str(src.resolve()), NF_OUT=str(out.resolve()))
+    try:
+        proc = subprocess.Popen(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            errors="replace",
+            env=env,
+            creationflags=NO_WINDOW,
+        )
+    except OSError:
+        return False
+    try:
+        stdout, stderr = proc.communicate(timeout=WORD_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        stdout, stderr = proc.communicate()
+        pid = re.search(r"PID (\d+)", stdout or "")
+        if pid:
+            subprocess.run(["taskkill", "/F", "/PID", pid.group(1)], capture_output=True, creationflags=NO_WINDOW)
+        log.warning("Word took too long to convert a document; using the plain-text copy")
+        out.unlink(missing_ok=True)
+        return False
+    if proc.returncode != 0 or not out.exists() or out.stat().st_size == 0:
+        # Log only the kind of failure: the message can quote the file name.
+        log.info("Word could not convert a document (exit %s)", proc.returncode)
+        out.unlink(missing_ok=True)
+        return False
+    return True
+
+
 def docx_to_pdf(src: Path, out: Path) -> None:
     binary = _soffice()
     if binary is None:
-        # Fallback for machines without LibreOffice: plain-text PDF from python-docx.
-        # Layout is lost, but the text and the viewer still work.
+        if word_to_pdf(src, out):
+            return
+        # Fallback for machines without LibreOffice or Word: plain-text PDF from
+        # python-docx. Layout is lost, but the text and the viewer still work.
         docx_to_plain_pdf(src, out)
         return
     with tempfile.TemporaryDirectory(prefix="nf-lo-") as tmp:
@@ -103,6 +176,7 @@ def docx_to_pdf(src: Path, out: Path) -> None:
                 check=True,
                 capture_output=True,
                 timeout=180,
+                creationflags=NO_WINDOW,
             )
         except subprocess.TimeoutExpired as exc:
             raise IngestError("Conversia acestui fișier Word a durat prea mult.") from exc

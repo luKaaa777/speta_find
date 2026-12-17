@@ -66,6 +66,7 @@ input:focus, select:focus, button:focus-visible, .card:focus-visible { outline: 
 .error { color: var(--danger); margin: 6px 0; }
 .note { color: var(--warn); margin: 6px 0; }
 .banner { background: var(--error-bg); border: 1px solid var(--error-line); padding: 8px 12px; border-radius: 6px; margin: 0 16px 8px; }
+.model-banner { margin: 8px 16px 0; }
 .notice { background: var(--notice-bg); border: 1px solid var(--notice-line); padding: 8px 10px; border-radius: 6px; font-size: 14px; }
 .tag { background: var(--tag-bg); border-radius: 4px; padding: 1px 7px; font-size: 13px; }
 
@@ -200,6 +201,12 @@ dialog h2 { margin-bottom: 8px; font-size: 18px; }
 .picker-roots { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
 .picker-roots button[aria-selected="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .picker-roots button.unavailable { color: var(--muted); }
+.picker-roots button.add { border-style: dashed; }
+.picker-add { margin: 0 0 12px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 6px; }
+.picker-add label { font-weight: 600; }
+.picker-add p { margin: 2px 0 8px; }
+.picker-add .row { margin-top: 6px; }
+.picker-add .row input:first-child { flex: 2; }
 .picker-location { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
 .picker-folders { list-style: none; margin: 0 0 12px; padding: 0; max-height: 280px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; }
 .picker-folders li { border-bottom: 1px solid var(--line); }
@@ -272,3 +279,5 @@ dialog h2 { margin-bottom: 8px; font-size: 18px; }
 button.danger { color: var(--danger); border-color: var(--danger); }
 .picker .row input { flex: 1; }
 .picker .row button { white-space: nowrap; }
+.updates { margin-top: 28px; }
+.updates .check { display: flex; align-items: center; gap: 8px; font-weight: normal; }
