@@ -278,12 +278,16 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Test install, update, uninstall and reinstall
+        timeout-minutes: 20
         run: |
           $setup = "installer\desktop\Output\ArhivaNotariala-Setup.exe"
           $app = "$env:LOCALAPPDATA\Programs\ArhivaNotariala"
           $data = "$env:LOCALAPPDATA\ArhivaNotariala"
           function Install($log, $extra = @()) {
-            $p = Start-Process $setup -ArgumentList (@('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/FARAEXTRA=1', "/LOG=$log") + $extra) -Wait -PassThru
+            # Not -Wait: it also waits for the program that /PORNESTE=1 starts, which keeps running.
+            $p = Start-Process $setup -ArgumentList (@('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/FARAEXTRA=1', "/LOG=$log") + $extra) -PassThru
+            $null = $p.Handle
+            if (-not $p.WaitForExit(600000)) { Get-Content $log; throw "Setup did not finish" }
             if ($p.ExitCode -ne 0) { Get-Content $log; throw "Setup exited with $($p.ExitCode)" }
           }
 
