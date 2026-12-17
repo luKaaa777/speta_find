@@ -160,38 +160,43 @@ def fill_details(doc_id: str, text: str, job_id: int | None = None) -> None:
     meta = metadata_from_text(text, row["original_filename"], row["uploaded_at"])
     quick_title = title_from_filename(row["original_filename"])
     with archive.lock():
-        with get_conn() as conn, transaction(conn):
+        with get_conn() as conn:
             doc = conn.execute("SELECT * FROM documents WHERE id = ?", (doc_id,)).fetchone()
-            if doc is None:
+        if doc is None:
+            raise DocumentGone(doc_id)
+        if doc["details"] != "pending":
+            with get_conn() as conn:
+                conn.execute("UPDATE jobs SET state = 'done', payload = NULL, finished_at = ? WHERE id = ?", (now_iso(), job_id))
+            return
+        date, source = meta.document_date, meta.date_source
+        if doc["date_source"] == "manual":
+            date, source = doc["document_date"], "manual"
+        changes = {
+            "title": meta.title if doc["title"] in (None, quick_title) else doc["title"],
+            "doc_type": meta.doc_type if doc["doc_type"] in (None, "other") else doc["doc_type"],
+            "document_date": date,
+            "date_source": source,
+            "parties": json.dumps(meta.parties, ensure_ascii=False),
+            "addresses": json.dumps(meta.addresses, ensure_ascii=False),
+            "reference_numbers": json.dumps(meta.reference_numbers, ensure_ascii=False),
+            "error": meta.warning,
+            "details": None,
+            "updated_at": now_iso(),
+        }
+        # The folder's record first, then this computer's index together with the job: once
+        # the document shows as done here, the folder has it and no job is left running.
+        # Staff edits wait for the archive lock, so none can come in between.
+        archive.publish(doc_id, changes=changes)
+        with get_conn() as conn, transaction(conn):
+            if conn.execute("SELECT 1 FROM documents WHERE id = ?", (doc_id,)).fetchone() is None:
                 raise DocumentGone(doc_id)
+            conn.execute(
+                f"UPDATE documents SET {', '.join(f'{k} = ?' for k in changes)} WHERE id = ?",
+                [*changes.values(), doc_id],
+            )
             conn.execute(
                 "UPDATE jobs SET state = 'done', payload = NULL, finished_at = ? WHERE id = ?", (now_iso(), job_id)
             )
-            if doc["details"] != "pending":
-                return
-            title = meta.title if doc["title"] in (None, quick_title) else doc["title"]
-            doc_type = meta.doc_type if doc["doc_type"] in (None, "other") else doc["doc_type"]
-            date, source = meta.document_date, meta.date_source
-            if doc["date_source"] == "manual":
-                date, source = doc["document_date"], "manual"
-            conn.execute(
-                "UPDATE documents SET title = ?, doc_type = ?, document_date = ?, date_source = ?,"
-                " parties = ?, addresses = ?, reference_numbers = ?, error = ?, details = NULL,"
-                " updated_at = ? WHERE id = ?",
-                (
-                    title,
-                    doc_type,
-                    date,
-                    source,
-                    json.dumps(meta.parties, ensure_ascii=False),
-                    json.dumps(meta.addresses, ensure_ascii=False),
-                    json.dumps(meta.reference_numbers, ensure_ascii=False),
-                    meta.warning,
-                    now_iso(),
-                    doc_id,
-                ),
-            )
-        archive.publish(doc_id)
     log.info("Details of document %s in %.1f s", doc_id, time.perf_counter() - started)
 
 

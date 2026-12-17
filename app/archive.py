@@ -448,9 +448,9 @@ def _read_vectors(archive: Archive, doc_id: str, rows: int, model: str | None) -
     return vectors
 
 
-def publish(doc_id: str, vectors: np.ndarray | None = None) -> None:
+def publish(doc_id: str, vectors: np.ndarray | None = None, changes: dict[str, Any] | None = None) -> None:
     """Write this computer's state of one document to the folder: the vectors (when given),
-    then the record."""
+    then the record. `changes`: values about to be saved here, written to the record first."""
     with _lock:
         archive = current()
         with get_conn() as conn:
@@ -466,7 +466,7 @@ def publish(doc_id: str, vectors: np.ndarray | None = None) -> None:
         if vectors is not None:
             write_atomic(archive.vectors_path(doc_id), _vectors_bytes(vectors))
         path = archive.record_path(doc_id)
-        data = json.dumps(record_from_row(dict(row), chunks), ensure_ascii=False, indent=1).encode("utf-8")
+        data = json.dumps(record_from_row({**dict(row), **(changes or {})}, chunks), ensure_ascii=False, indent=1).encode("utf-8")
         write_atomic(path, data)
         sig = _sig(path.stat())
         with get_conn() as conn:
