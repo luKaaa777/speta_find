@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import threading
 import time
 
 from ..config import get_settings
@@ -48,8 +49,28 @@ def model_label(llm) -> str:
     return f"{llm.provider}:{llm.model}"
 
 
+_running = 0
+_running_lock = threading.Lock()
+
+
+def searches_running() -> int:
+    """Searches in progress: background work for the model waits while staff do."""
+    return _running
+
+
 def run_search(query: str, llm=None) -> dict:
     """llm: the model chosen for this search (None: the one saved in Settings)."""
+    global _running
+    with _running_lock:
+        _running += 1
+    try:
+        return _run_search(query, llm)
+    finally:
+        with _running_lock:
+            _running -= 1
+
+
+def _run_search(query: str, llm=None) -> dict:
     started = time.perf_counter()
     llm = llm or get_llm()
     parsed = parse_query(query, llm)

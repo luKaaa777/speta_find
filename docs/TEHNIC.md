@@ -43,7 +43,7 @@ setările calculatorului:
 | OCR | Tesseract, apelat direct pentru fiecare pagină scanată (`ron+eng`; imaginea Docker și programul pentru Windows au și `nld`) |
 | Conversie Word | LibreOffice (`soffice --headless`), dacă este instalat (Docker), altfel Microsoft Word prin COM (Windows), altfel text simplu |
 | Model de limbaj | Ollama (local), servicii compatibile OpenAI, sau Anthropic Claude prin SDK-ul oficial |
-| Procesare în fundal | un fir de execuție; sarcinile sunt păstrate în baza de date și supraviețuiesc repornirilor |
+| Procesare în fundal | două fire de execuție (text și vectori; detaliile de la modelul de limbaj); sarcinile sunt păstrate în baza de date și supraviețuiesc repornirilor |
 | Programul pentru Windows | PyInstaller, pywebview (Microsoft Edge WebView2), pystray, Inno Setup; actualizări semnate Ed25519 (`cryptography`) |
 
 Cu Docker Compose rulează două containere: `app` (imaginea construită din `Dockerfile`) și
@@ -193,6 +193,20 @@ date SQLite (`DATA_DIR/app.db`), o copie de lucru reconstruită din folder.
   (`queued` → `processing` → `ready`/`failed`) este publicată în înregistrare la fiecare pas.
   O înregistrare rămasă `queued`/`processing` mai mult de 30 de minute fără ca acest calculator
   să o aibă în lucru poate fi preluată cu `POST /api/documents/{id}/retry` (câmpul `can_retry`).
+- **Două etape.** Sarcina `ingest` face copia de vizualizare, OCR-ul, textul și vectorii;
+  documentul devine `ready` (vizibil și căutabil) cu detalii rapide: numele fișierului ca titlu
+  și data găsită în text. Dacă este ales un model de limbaj, documentul primește
+  `details = 'pending'` și o sarcină `details` (cu textul pe care îl citește modelul, în
+  `jobs.payload`), rulată de al doilea fir: modelul completează titlul, tipul, data și părțile,
+  apoi înregistrarea este publicată din nou. Pe un calculator fără placă grafică, apelul
+  modelului ocupă cea mai mare parte a timpului; așa, documentul următor este procesat între
+  timp. Ce a corectat personalul între timp (titlul, tipul, data) rămâne. Sarcinile `details`
+  așteaptă cât timp rulează o căutare sau se descarcă modelul.
+- **Apelul pentru detalii.** Instrucțiunile fixe (inclusiv lista de tipuri și un exemplu de
+  răspuns) sunt la început și identice pentru toate documentele, ca Ollama să le refolosească
+  între apeluri; răspunsul este JSON compact, pe un rând (aproximativ jumătate din tokenii unui
+  JSON indentat). Jurnalul arată durata fiecărei etape (`Document … ready in …`,
+  `Details of document … in …`).
 - **Alt model de indexare.** Dacă vectorii au fost calculați cu alt `EMBEDDING_MODEL`, doar ei
   sunt recalculați, din textul fragmentelor; textul nu este extras din nou.
 - **Conflicte.** Ultima scriere câștigă. Două editări simultane ale aceleiași spețe păstrează

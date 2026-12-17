@@ -454,6 +454,7 @@ function uploadRow(u) {
   li.append(head);
 
   if (u.note) li.append(el("p", { class: "muted small", text: u.note }));
+  if (statusKey === "ready" && u.doc && u.doc.details === "pending") li.append(el("p", { class: "muted small", text: S.docs.detailsPending }));
   if (u.message) li.append(el("p", { class: statusKey === "ready" ? "note" : "error", text: u.message }));
   if (u.existingId) {
     li.append(el("a", { href: `/files/${u.existingId}/view`, target: "_blank", rel: "noopener", text: S.add.showExisting }));
@@ -608,7 +609,8 @@ function pollUpload(u) {
       u.doc = doc;
       u.message = doc.error || "";
       renderUploads();
-      if (doc.status === "ready" || doc.status === "failed") return;
+      // Ready (searchable) comes first; the model's details can follow a little later.
+      if ((doc.status === "ready" && doc.details !== "pending") || doc.status === "failed") return;
     } catch {
       /* server busy or restarting: try again */
     }
@@ -671,7 +673,7 @@ async function loadDocs() {
     showError($("#docs-error"), "");
     renderDocs(data);
     // Refresh while anything is still being processed.
-    if (data.items.some((x) => x.status === "queued" || x.status === "processing")) {
+    if (data.items.some((x) => x.status === "queued" || x.status === "processing" || x.details === "pending")) {
       state.docsTimer = setTimeout(() => state.activeTab === "all" && !document.querySelector("tr.editing") && loadDocs(), 4000);
     }
   } catch (err) {
@@ -701,7 +703,8 @@ function docRow(doc) {
     "td",
     {},
     doc.status === "ready" ? el("a", { href: doc.view_url, target: "_blank", rel: "noopener", text: doc.title || doc.original_filename }) : el("span", { text: doc.title || doc.original_filename }),
-    doc.error ? el("div", { class: doc.status === "failed" ? "error small" : "note small", text: doc.error }) : null
+    doc.error ? el("div", { class: doc.status === "failed" ? "error small" : "note small", text: doc.error }) : null,
+    doc.status === "ready" && doc.details === "pending" ? el("div", { class: "muted small", text: S.docs.detailsPending }) : null
   );
   tr.append(
     titleCell,

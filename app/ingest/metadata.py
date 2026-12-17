@@ -1,4 +1,9 @@
-"""Metadata at upload: one LLM call, plus a regex date fallback."""
+"""Metadata at upload: one LLM call, plus a regex date fallback.
+
+The call is the slow part of processing on a computer without a graphics card, so it is
+kept short: the fixed instructions come first and are the same for every document (the
+local model keeps them evaluated between calls), and the answer is compact JSON (each
+output token costs about a tenth of a second on a laptop processor)."""
 
 from __future__ import annotations
 
@@ -34,6 +39,7 @@ Documents are mostly in Romanian, some in English or other languages.
   the collection's own title if it has one, e.g. "Culegere de spețe notariale: succesiuni".
   Write it in sentence case, even when the heading in the text is in capital letters.
 - doc_type: exactly one of the allowed document types given below; "other" if none fits.
+  A letter or an e-mail is "correspondence", whatever it is about.
 - document_date: the date of the speță or of the document itself (the date of the solution,
   opinion or publication; for a notarial deed included as an example, the date of
   authentication, e.g. "anul 2024 luna martie ziua 18"), as YYYY-MM-DD. Dates written in words count
@@ -44,6 +50,24 @@ Documents are mostly in Romanian, some in English or other languages.
 - addresses: addresses of properties and parties, as written.
 - reference_numbers: authentication numbers, dossier numbers, land book (carte funciară)
   and cadastral numbers, company registration numbers, as written."""
+
+# An example answer: it shows the compact form (models tend to indent JSON otherwise, which
+# nearly doubles the output) and stays the same for every document.
+EXAMPLE_ANSWER = (
+    '{"title":"Procură pentru vânzarea unui apartament","doc_type":"power_of_attorney",'
+    '"document_date":"2023-05-04","parties":["Pop Andrei","Pop Ana"],'
+    '"addresses":["Cluj-Napoca, str. Florilor nr. 3"],"reference_numbers":["120"]}'
+)
+COMPACT = "Answer with compact JSON on a single line, no line breaks and no indentation"
+
+
+def system_prompt(doc_types: list[str]) -> str:
+    """Everything that is the same for every document, so it can be reused between calls."""
+    example = EXAMPLE_ANSWER if "power_of_attorney" in doc_types else EXAMPLE_ANSWER.replace("power_of_attorney", "other")
+    return (
+        f"{SYSTEM_PROMPT}\n\nAllowed document types: {', '.join(doc_types)}\n\n"
+        f"{COMPACT}, like this example:\n{example}"
+    )
 
 
 def schema(doc_types: list[str]) -> dict:
@@ -106,17 +130,33 @@ def title_from_filename(filename: str) -> str:
     return " ".join(re.sub(r"[_\-.]+", " ", stem).split()) or filename
 
 
-def extract_metadata(pages: list[str], filename: str, uploaded_at: str) -> Metadata:
-    settings = get_settings()
+def document_text(pages: list[str]) -> str:
+    """What the model reads: the start of the document and the end of its last page."""
     text = "\n\n".join(pages[:2])[:MAX_CHARS]
     if len(pages) > 2:
         text += "\n\n[...]\n\n" + pages[-1][-LAST_PAGE_CHARS:]
+    return text
+
+
+def quick_metadata(text: str, filename: str, uploaded_at: str) -> Metadata:
+    """Details without the language model: the file name as title and a date found in the
+    text. A document gets these at once and the model's details a little later."""
+    meta = Metadata()
+    _fill_gaps(meta, text, filename, uploaded_at)
+    return meta
+
+
+def extract_metadata(pages: list[str], filename: str, uploaded_at: str) -> Metadata:
+    return metadata_from_text(document_text(pages), filename, uploaded_at)
+
+
+def metadata_from_text(text: str, filename: str, uploaded_at: str) -> Metadata:
+    settings = get_settings()
     meta = Metadata()
     try:
         raw = get_llm().complete_json(
-            SYSTEM_PROMPT,
-            f"Allowed document types: {', '.join(settings.doc_types)}\n"
-            f"File name: {filename}\n\n<document>\n{text}\n</document>",
+            system_prompt(settings.doc_types),
+            f"File name: {filename}\n\n<document>\n{text}\n</document>\n\n{COMPACT}.",
             schema(settings.doc_types),
         )
         title = raw.get("title")
@@ -134,7 +174,11 @@ def extract_metadata(pages: list[str], filename: str, uploaded_at: str) -> Metad
         # The document stays searchable by its text; staff can fill in the details.
         log.warning("Metadata extraction failed: %s", exc)  # no filename: it can name a client
         meta.warning = f"Detaliile nu au fost extrase automat: {str(exc).rstrip('.')}. Vă rugăm să verificați titlul și data."
+    _fill_gaps(meta, text, filename, uploaded_at)
+    return meta
 
+
+def _fill_gaps(meta: Metadata, text: str, filename: str, uploaded_at: str) -> None:
     if not meta.title:
         meta.title = title_from_filename(filename)
     if not meta.doc_type:
@@ -145,7 +189,6 @@ def extract_metadata(pages: list[str], filename: str, uploaded_at: str) -> Metad
             meta.document_date, meta.date_source = found, "regex"
         else:
             meta.document_date, meta.date_source = uploaded_at[:10], "upload"
-    return meta
 
 
 # ---------------------------------------------------------------------------

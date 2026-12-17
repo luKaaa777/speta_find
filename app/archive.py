@@ -62,7 +62,7 @@ RESERVED_NAMES = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10))
 RECORD_FIELDS = (
     "id", "file_path", "original_filename", "mime_type", "sha256", "size_bytes", "page_count",
     "title", "doc_type", "document_date", "date_source", "parties", "addresses",
-    "reference_numbers", "status", "error", "uploaded_at", "updated_at",
+    "reference_numbers", "status", "error", "uploaded_at", "updated_at", "details",
 )
 LIST_FIELDS = ("parties", "addresses", "reference_numbers")
 STATUSES = ("queued", "processing", "ready", "failed")
@@ -422,6 +422,7 @@ def _clean_record(rec: dict[str, Any], doc_id: str) -> dict[str, Any] | None:
         "error": text("error", 1000),
         "uploaded_at": text("uploaded_at", 40) or now_iso(),
         "updated_at": text("updated_at", 40) or now_iso(),
+        "details": "pending" if rec.get("details") == "pending" else None,
         "embedding_model": rec.get("embedding_model"),
         "chunks": chunks,
     }

@@ -20,7 +20,7 @@ from . import archive
 from .config import get_settings
 from .db import get_conn, init_db
 from .documents import add_document
-from .ingest.worker import process_next_job
+from .ingest.worker import process_next_details_job, process_next_job
 from .storage import SUPPORTED_EXTENSIONS
 
 
@@ -77,12 +77,12 @@ def main(argv: list[str] | None = None) -> int:
     if not args.no_wait and added:
         print("Procesare (extragerea textului, OCR, detalii, indexare)...")
         while True:
-            worked = process_next_job()
+            worked = process_next_job() or process_next_details_job()
             with get_conn() as conn:
                 placeholders = ",".join("?" * len(added))
                 pending = conn.execute(
                     f"SELECT COUNT(*) FROM documents WHERE id IN ({placeholders})"
-                    " AND status IN ('queued', 'processing')",
+                    " AND (status IN ('queued', 'processing') OR details = 'pending')",
                     list(added),
                 ).fetchone()[0]
             print(f"\r  rămase {pending}   ", end="", flush=True)

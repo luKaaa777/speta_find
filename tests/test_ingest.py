@@ -478,3 +478,114 @@ def test_dutch_number_words():
     assert dutch_number("twintigste") == 20
     assert dutch_number("vierentwintig") == 24
     assert dutch_number("verschenen") is None
+
+
+# --- details from the language model come after the document is ready ------------
+
+class SlowLLM:
+    """Holds the metadata call until released; answers like a model would."""
+
+    provider = "fake"
+    model = "slow"
+
+    def __init__(self):
+        import threading
+
+        from tests.conftest import FakeLLM
+
+        self.release = threading.Event()
+        self.fake = FakeLLM()
+
+    def complete_json(self, system, user, schema):
+        if "doc_type" in schema["properties"]:
+            assert self.release.wait(30), "never released"
+            answer = self.fake.complete_json(system, user, schema)
+            return {**answer, "title": "Titlul dat de model", "doc_type": "will", "parties": ["Ion Popa"]}
+        return self.fake.complete_json(system, user, schema)
+
+
+def _wait(client, doc_id, check, timeout=30):
+    import time
+
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        doc = client.get(f"/api/documents/{doc_id}").json()
+        if check(doc):
+            return doc
+        time.sleep(0.1)
+    raise AssertionError(doc)
+
+
+def test_a_document_is_searchable_before_the_model_has_read_it(client, tmp_path):
+    llm = SlowLLM()
+    set_llm(llm)
+    path = make_pdf(tmp_path, ["Testament autentic. Subsemnatul Ion Popa las casa din Floresti.\n\n18.03.2024"], "testament_popa.pdf")
+    doc_id = upload(client, path)[0]["id"]
+
+    doc = _wait(client, doc_id, lambda d: d["status"] == "ready")
+    assert doc["details"] == "pending"
+    assert doc["title"] == "testament popa" and doc["doc_type"] == "other"
+    assert doc["document_date"] == "2024-03-18" and doc["date_source"] == "regex"
+    found = client.post("/api/search", json={"query": "testament Floresti", "model": {"provider": "off"}}).json()
+    assert doc_id in {r["document_id"] for r in found["possibly_related"]}
+
+    llm.release.set()
+    doc = wait_done(client, doc_id)
+    assert doc["details"] is None
+    assert (doc["title"], doc["doc_type"], doc["parties"]) == ("Titlul dat de model", "will", ["Ion Popa"])
+    record = archive.current().record_path(doc_id)  # written right after the database
+    _wait(client, doc_id, lambda d: "Titlul dat de model" in record.read_text(encoding="utf-8"))
+    with get_conn() as conn:
+        assert conn.execute("SELECT payload FROM jobs WHERE kind = 'details'").fetchone()["payload"] is None
+
+
+def test_what_staff_change_while_the_details_are_coming_is_kept(client, tmp_path):
+    llm = SlowLLM()
+    set_llm(llm)
+    doc_id = upload(client, make_pdf(tmp_path, ["Testament. 18.03.2024"], "t.pdf"))[0]["id"]
+    _wait(client, doc_id, lambda d: d["status"] == "ready")
+    r = client.patch(f"/api/documents/{doc_id}", json={"title": "Titlul meu", "document_date": "2020-01-02"})
+    assert r.status_code == 200, r.text
+
+    llm.release.set()
+    doc = wait_done(client, doc_id)
+    assert (doc["title"], doc["document_date"], doc["date_source"]) == ("Titlul meu", "2020-01-02", "manual")
+    assert doc["doc_type"] == "will"  # not changed by staff: the model's
+
+
+def test_details_wait_while_a_search_uses_the_model(client, monkeypatch):
+    from app.ingest import worker
+    from app.search import pipeline
+
+    assert worker._details_wait() is False
+    monkeypatch.setattr(pipeline, "_running", 1)
+    assert worker._details_wait() is True
+
+
+def test_without_a_language_model_there_is_nothing_to_wait_for(client, tmp_path):
+    from app.llm.base import NoLLM
+
+    set_llm(NoLLM())
+    doc = wait_done(client, upload(client, make_pdf(tmp_path, ["Procura. 01.02.2023"], "procura.pdf"))[0]["id"])
+    assert doc["status"] == "ready" and doc["details"] is None
+    assert "Niciun model" in doc["error"] and doc["document_date"] == "2023-02-01"
+
+
+def test_an_older_database_gets_the_new_columns(settings):
+    import sqlite3
+
+    from app.db import init_db
+
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(settings.db_path)
+    conn.executescript(
+        "CREATE TABLE jobs (id INTEGER PRIMARY KEY, document_id TEXT NOT NULL, state TEXT NOT NULL,"
+        " attempts INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, started_at TEXT, finished_at TEXT);"
+        "INSERT INTO jobs (document_id, state, created_at) VALUES ('x', 'done', 'now');"
+    )
+    conn.close()
+    init_db()
+    with get_conn() as conn:
+        assert {r["name"] for r in conn.execute("PRAGMA table_info('jobs')")} >= {"kind", "payload"}
+        assert conn.execute("SELECT kind FROM jobs").fetchone()["kind"] == "ingest"
+        assert "details" in {r["name"] for r in conn.execute("PRAGMA table_info('documents')")}

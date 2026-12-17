@@ -132,7 +132,7 @@ def wait_done(client, doc_id, timeout=120):
     deadline = time.time() + timeout
     while time.time() < deadline:
         doc = client.get(f"/api/documents/{doc_id}").json()
-        if doc["status"] in ("ready", "failed"):
+        if doc["status"] == "failed" or (doc["status"] == "ready" and doc.get("details") != "pending"):
             return doc
         time.sleep(0.2)
     raise AssertionError(f"document {doc_id} not processed in time: {doc}")

@@ -34,7 +34,8 @@ CREATE TABLE IF NOT EXISTS documents (
   uploaded_at       TEXT NOT NULL,
   updated_at        TEXT NOT NULL,
   file_path         TEXT,           -- the original, relative to the archive folder
-  record_sig        TEXT            -- size and time of the record in the folder last read
+  record_sig        TEXT,           -- size and time of the record in the folder last read
+  details           TEXT            -- 'pending' while the language model's details are still to come
 );
 CREATE INDEX IF NOT EXISTS idx_documents_date ON documents(document_date DESC);
 CREATE INDEX IF NOT EXISTS idx_documents_sha ON documents(sha256);
@@ -69,6 +70,8 @@ CREATE TABLE IF NOT EXISTS jobs (
   id          INTEGER PRIMARY KEY,
   document_id TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
   state       TEXT NOT NULL CHECK (state IN ('queued','running','done','failed')),
+  kind        TEXT NOT NULL DEFAULT 'ingest',  -- ingest: text and vectors; details: the model's details
+  payload     TEXT,                            -- details: the text the model reads
   attempts    INTEGER NOT NULL DEFAULT 0,
   created_at  TEXT NOT NULL,
   started_at  TEXT,
@@ -141,9 +144,14 @@ def init_db() -> None:
 def _add_columns(conn: sqlite3.Connection) -> None:
     """Columns added after the first version."""
     have = {r["name"] for r in conn.execute("PRAGMA table_info('documents')")}
-    for name in ("file_path", "record_sig"):
+    for name in ("file_path", "record_sig", "details"):
         if name not in have:
             conn.execute(f"ALTER TABLE documents ADD COLUMN {name} TEXT")
+    have = {r["name"] for r in conn.execute("PRAGMA table_info('jobs')")}
+    if "kind" not in have:
+        conn.execute("ALTER TABLE jobs ADD COLUMN kind TEXT NOT NULL DEFAULT 'ingest'")
+    if "payload" not in have:
+        conn.execute("ALTER TABLE jobs ADD COLUMN payload TEXT")
 
 
 def _drop_unique_sha256(conn: sqlite3.Connection) -> None:

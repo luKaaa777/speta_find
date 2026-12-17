@@ -43,7 +43,7 @@ and its settings:
 | OCR | Tesseract, called directly for each scanned page (`ron+eng`; the Docker image and the Windows program also have `nld`) |
 | Word conversion | LibreOffice (`soffice --headless`) when installed (Docker), otherwise Microsoft Word through COM (Windows), otherwise plain text |
 | Language model | Ollama (local), OpenAI-compatible services, or Anthropic Claude through the official SDK |
-| Background processing | One worker thread; jobs are stored in the database and survive restarts |
+| Background processing | Two worker threads (text and vectors; the language model's details); jobs are stored in the database and survive restarts |
 | Windows program | PyInstaller, pywebview (Microsoft Edge WebView2), pystray, Inno Setup; updates signed with Ed25519 (`cryptography`) |
 
 With Docker Compose, two containers run: `app` (built from the `Dockerfile`) and `ollama` (the
@@ -189,6 +189,19 @@ independent files, one set per speță, and every computer has its own SQLite da
   `processing` → `ready`/`failed`) is published to the record at every step. A record left
   `queued`/`processing` for more than 30 minutes, with no job for it on this computer, can be
   taken over with `POST /api/documents/{id}/retry` (the `can_retry` field).
+- **Two stages.** The `ingest` job makes the viewing copy, the OCR, the text and the vectors; the
+  document becomes `ready` (viewable and searchable) with quick details: the file name as title
+  and the date found in the text. When a language model is chosen, the document gets
+  `details = 'pending'` and a `details` job (with the text the model reads, in `jobs.payload`),
+  run by the second thread: the model fills in the title, type, date and parties, then the
+  record is published again. On a computer without a graphics card the model call takes most
+  of the time; this way the next document is processed meanwhile. What staff corrected in the
+  meantime (title, type, date) is kept. `details` jobs wait while a search runs or the model is
+  being downloaded.
+- **The details call.** The fixed instructions (including the type list and an example answer)
+  come first and are the same for every document, so Ollama can reuse them between calls; the
+  answer is compact JSON on one line (about half the tokens of indented JSON). The log shows how
+  long each stage took (`Document … ready in …`, `Details of document … in …`).
 - **Another embedding model.** If the vectors were computed with a different `EMBEDDING_MODEL`,
   only they are recomputed, from the chunk text; the text is not extracted again.
 - **Conflicts.** Last write wins. Two simultaneous edits of the same speță keep the last save.

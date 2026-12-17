@@ -63,6 +63,7 @@ window.STRINGS = {
     clear: "Șterge cele finalizate",
   },
   docs: {
+    detailsPending: "Se poate căuta deja. Titlul, tipul și data se completează automat în câteva minute.",
     title: "Titlu",
     date: "Data",
     uploaded: "Adăugat",

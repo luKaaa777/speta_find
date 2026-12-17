@@ -1,9 +1,20 @@
-"""Job loop in a thread. Jobs live in the database, so they survive restarts."""
+"""Job loops in two threads. Jobs live in the database, so they survive restarts.
+
+A document is processed in two steps, each with its own queue:
+
+- ingest: the viewing copy, OCR, the text and the vectors. The document is then ready:
+  viewable and searchable, with quick details (the file name as title, a date found in
+  the text).
+- details: the language model reads the document for its title, type, date and parties.
+  On a computer without a graphics card this takes most of the time, so it runs in its
+  own thread while the next document's first step goes ahead.
+"""
 
 from __future__ import annotations
 
 import json
 import logging
+import sys
 import tempfile
 import threading
 import time
@@ -13,20 +24,23 @@ from .. import archive, storage
 from ..config import get_settings
 from ..db import get_conn, now_iso, transaction
 from ..embeddings import ModelUnavailable, get_embedder, get_index, to_blob
+from ..llm import get_llm
 from . import IngestError
 from .chunk import chunk_pages
 from .convert import docx_text, make_view_pdf
 from .extract import extract_pages, scanned_pages
-from .metadata import extract_metadata
+from .metadata import document_text, metadata_from_text, quick_metadata, title_from_filename
 from .ocr import run_ocr
 
 log = logging.getLogger(__name__)
 
-_wake = threading.Event()
+_wake = threading.Event()  # ingest queue
+_wake_details = threading.Event()
 
 
 def notify_worker() -> None:
     _wake.set()
+    _wake_details.set()
 
 
 class DocumentGone(Exception):
@@ -50,11 +64,13 @@ def ingest_document(doc_id: str) -> None:
     if not original.exists():
         raise IngestError("Fișierul acestei spețe lipsește din folderul arhivei; poate a fost mutat sau redenumit.")
 
+    started = time.perf_counter()
     with tempfile.TemporaryDirectory(prefix="nf-ingest-") as tmp:
         view = Path(tmp) / "view.pdf"
 
         # 2. Viewable PDF
         make_view_pdf(original, doc["mime_type"], view)
+        viewed = time.perf_counter()
 
         # 3. Text per page, OCR for scanned pages
         pages = extract_pages(view)
@@ -65,15 +81,23 @@ def ingest_document(doc_id: str) -> None:
             pages = [docx_text(original)]  # python-docx fallback
         if not "".join(pages).strip():
             raise IngestError("Nu s-a găsit text lizibil în acest fișier, nici după recunoașterea textului.")
+        read = time.perf_counter()
 
-        # 4-5. Metadata with date fallback
-        meta = extract_metadata(pages, doc["original_filename"], doc["uploaded_at"])
+        # 4-5. Metadata with date fallback. With a language model, its details come in a
+        # second job (see the module docstring); without one, they are only the quick ones.
+        text = document_text(pages)
+        later = get_llm().provider != "off"
+        if later:
+            meta = quick_metadata(text, doc["original_filename"], doc["uploaded_at"])
+        else:
+            meta = metadata_from_text(text, doc["original_filename"], doc["uploaded_at"])
         if doc["date_source"] == "manual":  # keep a date staff already corrected
             meta.document_date, meta.date_source = doc["document_date"], "manual"
 
         # 6-7. Chunk and embed
         chunks = chunk_pages(pages)
         vectors = get_embedder().embed_passages([c.text for c in chunks])
+        embedded = time.perf_counter()
 
         # 8. Publish to the folder and index here
         with view.open("rb") as f:
@@ -91,7 +115,7 @@ def ingest_document(doc_id: str) -> None:
             conn.execute(
                 "UPDATE documents SET page_count = ?, title = ?, doc_type = ?, document_date = ?,"
                 " date_source = ?, parties = ?, addresses = ?, reference_numbers = ?,"
-                " status = 'ready', error = ?, updated_at = ? WHERE id = ?",
+                " status = 'ready', error = ?, details = ?, updated_at = ? WHERE id = ?",
                 (
                     len(pages),
                     meta.title,
@@ -102,18 +126,75 @@ def ingest_document(doc_id: str) -> None:
                     json.dumps(meta.addresses, ensure_ascii=False),
                     json.dumps(meta.reference_numbers, ensure_ascii=False),
                     meta.warning,
+                    "pending" if later else None,
                     now_iso(),
                     doc_id,
                 ),
             )
+            conn.execute("DELETE FROM jobs WHERE document_id = ? AND kind = 'details' AND state = 'queued'", (doc_id,))
+            if later:
+                conn.execute(
+                    "INSERT INTO jobs (document_id, state, kind, payload, created_at) VALUES (?, 'queued', 'details', ?, ?)",
+                    (doc_id, text, now_iso()),
+                )
         archive.publish(doc_id, vectors)
     get_index().sync()
+    log.info(
+        "Document %s ready in %.1f s: viewing copy %.1f s, text %.1f s (OCR of %d page(s)), vectors %.1f s (%d chunks)",
+        doc_id, time.perf_counter() - started, viewed - started, read - viewed, len(scanned), embedded - read, len(chunks),
+    )
+    if later:
+        _wake_details.set()
 
 
-def claim_next_job() -> tuple[int, str] | None:
+def fill_details(doc_id: str, text: str) -> None:
+    """The language model's details for a document that is already ready. Whatever staff
+    changed in the meantime stays as they set it."""
+    with get_conn() as conn:
+        row = conn.execute("SELECT original_filename, uploaded_at FROM documents WHERE id = ?", (doc_id,)).fetchone()
+    if row is None:
+        raise DocumentGone(doc_id)
+    started = time.perf_counter()
+    meta = metadata_from_text(text, row["original_filename"], row["uploaded_at"])
+    quick_title = title_from_filename(row["original_filename"])
+    with archive.lock():
+        with get_conn() as conn, transaction(conn):
+            doc = conn.execute("SELECT * FROM documents WHERE id = ?", (doc_id,)).fetchone()
+            if doc is None:
+                raise DocumentGone(doc_id)
+            if doc["details"] != "pending":
+                return
+            title = meta.title if doc["title"] in (None, quick_title) else doc["title"]
+            doc_type = meta.doc_type if doc["doc_type"] in (None, "other") else doc["doc_type"]
+            date, source = meta.document_date, meta.date_source
+            if doc["date_source"] == "manual":
+                date, source = doc["document_date"], "manual"
+            conn.execute(
+                "UPDATE documents SET title = ?, doc_type = ?, document_date = ?, date_source = ?,"
+                " parties = ?, addresses = ?, reference_numbers = ?, error = ?, details = NULL,"
+                " updated_at = ? WHERE id = ?",
+                (
+                    title,
+                    doc_type,
+                    date,
+                    source,
+                    json.dumps(meta.parties, ensure_ascii=False),
+                    json.dumps(meta.addresses, ensure_ascii=False),
+                    json.dumps(meta.reference_numbers, ensure_ascii=False),
+                    meta.warning,
+                    now_iso(),
+                    doc_id,
+                ),
+            )
+        archive.publish(doc_id)
+    log.info("Details of document %s in %.1f s", doc_id, time.perf_counter() - started)
+
+
+def claim_next_job(kind: str = "ingest") -> tuple[int, str, str | None] | None:
     with get_conn() as conn, transaction(conn):
         row = conn.execute(
-            "SELECT id, document_id FROM jobs WHERE state = 'queued' ORDER BY id LIMIT 1"
+            "SELECT id, document_id, payload FROM jobs WHERE state = 'queued' AND kind = ? ORDER BY id LIMIT 1",
+            (kind,),
         ).fetchone()
         if row is None:
             return None
@@ -122,11 +203,12 @@ def claim_next_job() -> tuple[int, str] | None:
             "UPDATE jobs SET state = 'running', attempts = attempts + 1, started_at = ? WHERE id = ?",
             (ts, row["id"]),
         )
-        conn.execute(
-            "UPDATE documents SET status = 'processing', error = NULL, updated_at = ? WHERE id = ?",
-            (ts, row["document_id"]),
-        )
-        return row["id"], row["document_id"]
+        if kind == "ingest":
+            conn.execute(
+                "UPDATE documents SET status = 'processing', error = NULL, updated_at = ? WHERE id = ?",
+                (ts, row["document_id"]),
+            )
+        return row["id"], row["document_id"], row["payload"]
 
 
 def _finish(job_id: int, doc_id: str, error: str | None) -> None:
@@ -173,7 +255,7 @@ def process_next_job() -> bool:
     claimed = claim_next_job()
     if claimed is None:
         return False
-    job_id, doc_id = claimed
+    job_id, doc_id, _ = claimed
     try:
         archive.publish(doc_id)  # "processing", with a fresh time: not stale for other computers
         ingest_document(doc_id)
@@ -197,28 +279,79 @@ def process_next_job() -> bool:
     return True
 
 
+def _details_wait() -> bool:
+    """Whether the details queue should wait: no archive folder, a search is using the
+    model (staff wait for it; details do not), or the model is still being downloaded."""
+    from ..search.pipeline import searches_running
+
+    if not archive.is_open() or searches_running():
+        return True
+    main = sys.modules.get("app.main")
+    try:
+        return bool(main and main.pull_status().get("running"))
+    except Exception:  # noqa: BLE001 - only a hint
+        return False
+
+
+def process_next_details_job() -> bool:
+    """Ask the language model for one document's details. Returns False when there is
+    nothing to do now."""
+    if _details_wait():
+        return False
+    claimed = claim_next_job("details")
+    if claimed is None:
+        return False
+    job_id, doc_id, text = claimed
+    state = "done"
+    try:
+        fill_details(doc_id, text or "")
+    except DocumentGone:
+        return True  # its jobs went with it
+    except Exception as exc:  # the document stays ready, with its quick details
+        log.error("Details of document %s failed unexpectedly: %s", doc_id, type(exc).__name__)
+        state = "failed"
+        with archive.lock():
+            with get_conn() as conn:
+                conn.execute("UPDATE documents SET details = NULL WHERE id = ?", (doc_id,))
+            try:
+                archive.publish(doc_id)
+            except (OSError, archive.ArchiveError):
+                pass
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE jobs SET state = ?, payload = NULL, finished_at = ? WHERE id = ?", (state, now_iso(), job_id)
+        )
+    return True
+
+
 class Worker:
     def __init__(self) -> None:
         self._stop = threading.Event()
-        self._thread: threading.Thread | None = None
+        self._threads: list[threading.Thread] = []
 
     def start(self) -> None:
-        self._thread = threading.Thread(target=self._run, name="ingest-worker", daemon=True)
-        self._thread.start()
+        for name, step, wake in (
+            ("ingest-worker", process_next_job, _wake),
+            ("details-worker", process_next_details_job, _wake_details),
+        ):
+            thread = threading.Thread(target=self._run, args=(step, wake), name=name, daemon=True)
+            thread.start()
+            self._threads.append(thread)
 
     def stop(self, timeout: float = 10) -> None:
         self._stop.set()
         _wake.set()
-        if self._thread:
-            self._thread.join(timeout)
+        _wake_details.set()
+        for thread in self._threads:
+            thread.join(timeout)
 
-    def _run(self) -> None:
+    def _run(self, step, wake: threading.Event) -> None:
         while not self._stop.is_set():
             try:
-                busy = process_next_job()
+                busy = step()
             except Exception:
                 log.exception("Worker loop error")
                 busy = False
             if not busy:
-                _wake.wait(timeout=2)
-                _wake.clear()
+                wake.wait(timeout=2)
+                wake.clear()

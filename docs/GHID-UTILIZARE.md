@@ -93,16 +93,23 @@ Fiecare fișier apare în listă, cu starea lui:
 | **Se încarcă** | Fișierul este copiat în folderul arhivei |
 | **În așteptare** | Așteaptă la rând să fie citit |
 | **Se procesează** | Aplicația citește textul, recunoaște scanările și completează detaliile |
-| **Gata** | Fișierul este în arhivă și poate fi găsit la căutare |
+| **Gata** | Fișierul este în arhivă și poate fi găsit la căutare. Titlul, tipul și data pot sosi puțin mai târziu (vedeți mai jos) |
 | **Eșuat** | Fișierul nu a putut fi citit; motivul este afișat dedesubt |
 | **Neadăugat** | Fișierul nu a fost adăugat (tip nesuportat, fișier gol sau duplicat) |
 
-Puteți lucra în continuare în celelalte file, sau chiar închide browserul: procesarea
-continuă în fundal. Cu modelul local, fiecare fișier durează de obicei între 30 de secunde și
-două minute (o culegere mare, mai mult); cu un model online, câteva secunde.
+Un fișier ajunge **Gata**, deci poate fi căutat, de obicei în câteva secunde; un fișier scanat
+are nevoie de încă câteva secunde pentru fiecare pagină. Titlul, tipul și data sunt completate
+apoi de modelul de limbaj, în fundal, fișier după fișier: cu modelul local, aproximativ 15–60 de
+secunde pentru fiecare; cu un model online, câteva secunde. Până atunci, titlul este numele
+fișierului, data este cea găsită în text, iar sub titlu scrie *Se poate căuta deja. Titlul, tipul
+și data se completează automat în câteva minute.*
 
-Când un fișier ajunge **Gata**, verificați titlul și data afișate. Dacă trebuie corectate,
-apăsați **Editează** (vedeți [secțiunea 6](#6-corectarea-titlului-și-a-datei)).
+Puteți lucra în continuare în celelalte file, sau chiar închide fereastra: procesarea continuă
+în fundal (programul rămâne lângă ceas până termină).
+
+După ce detaliile au fost completate, verificați titlul și data. Dacă trebuie corectate, apăsați
+**Editează** (vedeți [secțiunea 6](#6-corectarea-titlului-și-a-datei)). O corectură făcută
+înainte ca modelul să termine rămâne: modelul nu o suprascrie.
 
 Butonul **Șterge cele finalizate** golește lista de pe ecran; fișierele rămân în arhivă.
 

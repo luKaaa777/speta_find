@@ -102,16 +102,23 @@ Each file appears in the list with its status:
 | **Se încarcă** (Uploading) | The file is being copied into the archive folder |
 | **În așteptare** (Waiting) | Waiting its turn to be read |
 | **Se procesează** (Processing) | The app is reading the text, recognising scans and filling in the details |
-| **Gata** (Ready) | The file is in the archive and can be found by a search |
+| **Gata** (Ready) | The file is in the archive and can be found by a search. The title, type and date may arrive a little later (see below) |
 | **Eșuat** (Failed) | The file could not be read; the reason is shown below it |
 | **Neadăugat** (Not added) | The file was not added (unsupported type, empty file or duplicate) |
 
-You can keep working in the other tabs, or even close the browser: processing continues in the
-background. With the local model, each file usually takes between 30 seconds and two minutes
-(a large collection longer); with an online model, a few seconds.
+A file usually reaches **Gata** (Ready), and can be searched, within a few seconds; a scanned
+file needs a few more seconds per page. The language model then fills in the title, type and
+date in the background, one file after another: with the local model about 15–60 seconds each;
+with an online model, a few seconds. Until then the title is the file name, the date is the one
+found in the text, and under the title it says *Se poate căuta deja…* (Already searchable; the
+title, type and date are filled in automatically within a few minutes).
 
-When a file reaches **Gata** (Ready), check the title and date shown. If they need correcting,
-click **Editează** (Edit), see [section 6](#6-correcting-the-title-and-date).
+You can keep working in the other tabs, or even close the window: processing continues in the
+background (the program stays next to the clock until it is done).
+
+Once the details are filled in, check the title and date. If they need correcting, click
+**Editează** (Edit), see [section 6](#6-correcting-the-title-and-date). A correction made before
+the model finishes is kept: the model does not overwrite it.
 
 The **Șterge cele finalizate** (Clear finished) button empties the list on screen; the files stay
 in the archive.
