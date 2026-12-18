@@ -296,7 +296,8 @@ def test_online_retries_without_temperature_when_model_rejects_it(monkeypatch):
 def test_online_model_list_leaves_out_non_chat_models(monkeypatch):
     from app.llm.online_llm import list_models
 
-    ids = ["gpt-5", "text-embedding-3-large", "tts-1", "whisper-1", "dall-e-3", "omni-moderation-latest", "gpt-5-mini"]
+    ids = ["gpt-5", "text-embedding-3-large", "tts-1", "whisper-1", "dall-e-3", "omni-moderation-latest", "gpt-5-mini",
+           "models/antigravity-preview-09-2026", "models/deep-research-preview-04-2026"]
     request = httpx.Request("GET", "https://example.test/v1/models")
     monkeypatch.setattr(httpx, "get", lambda *a, **k: httpx.Response(200, json={"data": [{"id": i} for i in ids]}, request=request))
     assert list_models("https://example.test/v1", "key") == ["gpt-5", "gpt-5-mini"]

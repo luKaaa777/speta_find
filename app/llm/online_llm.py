@@ -19,7 +19,8 @@ from .base import LLMError, parse_json_text
 MODES = ("json_schema", "json_object", "prompt")
 # Model lists also hold models that cannot chat; leave those out of the choice.
 NOT_CHAT = re.compile(
-    r"embed|tts|whisper|transcri|dall-e|image|moderation|audio|realtime|speech|rerank|guard|search-preview",
+    r"embed|tts|whisper|transcri|dall-e|image|moderation|audio|realtime|speech|rerank|guard|search-preview|"
+    r"antigravity|deep-research|computer-use",  # Gemini agents: not served by chat/completions
     re.I,
 )
 
