@@ -86,7 +86,7 @@ queue and searches use keywords only.
 - it starts Ollama (`ollama serve`) if it is installed but not running, and downloads the default
   model when none is installed.
 
-**Updates** (`app/updater.py`): every 12 hours the program reads GitHub's latest release. Each release
+**Updates** (`app/updater.py`): every hour the program reads GitHub's latest release. Each release
 carries `actualizare.json` (version, installer name, size, SHA-256) and its Ed25519 signature
 `actualizare.json.sig`; the public key is in `app/updater.py`. The installer is downloaded only if
 the signature is valid and the version is newer, kept only if its size and SHA-256 match, checked

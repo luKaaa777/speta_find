@@ -86,7 +86,7 @@ folosește doar cuvintele.
 - pornește Ollama (`ollama serve`) dacă este instalat, dar nu rulează, și descarcă modelul
   implicit dacă nu este instalat niciun model.
 
-**Actualizări** (`app/updater.py`): la fiecare 12 ore, programul citește ultima versiune de pe GitHub.
+**Actualizări** (`app/updater.py`): în fiecare oră, programul citește ultima versiune de pe GitHub.
 Fiecare versiune are `actualizare.json` (versiunea, numele programului de instalare, mărimea,
 SHA-256) și semnătura lui Ed25519, `actualizare.json.sig`; cheia publică este în `app/updater.py`.
 Programul de instalare este descărcat doar dacă semnătura este validă și versiunea este mai nouă,

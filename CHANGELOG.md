@@ -5,6 +5,12 @@
 Formatul urmează [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/), iar numerotarea
 versiunilor urmează [Semantic Versioning](https://semver.org/lang/ro/).
 
+## 1.5.1 - 2026-12-18
+
+### Modificat
+- Programul verifică dacă există actualizări în fiecare oră, nu la 12 ore, ca reparațiile să
+  ajungă mai repede. Actualizarea se instalează tot la următoarea pornire.
+
 ## 1.5.0 - 2026-12-18
 
 ### Adăugat
@@ -160,6 +166,12 @@ Prima versiune.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
+
+### 1.5.1 - 2026-12-18
+
+#### Changed
+- The program checks for updates every hour instead of every 12 hours, so fixes arrive sooner.
+  An update is still installed at the next start.
 
 ### 1.5.0 - 2026-12-18
 
