@@ -5,6 +5,14 @@
 Formatul urmează [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/), iar numerotarea
 versiunilor urmează [Semantic Versioning](https://semver.org/lang/ro/).
 
+## 1.5.0 - 2026-12-18
+
+### Adăugat
+- **Teme de sărbători.** Aplicația își schimbă singură culorile și pune un semn lângă nume:
+  de Crăciun (1 decembrie - 1 ianuarie) 🎄, de Halloween (20 octombrie - 1 noiembrie) 🎃 și
+  de Paște (de la Florii până în a doua zi de Paște, după calendarul ortodox) 🐣. Merge și
+  în modul luminos, și în cel întunecat.
+
 ## 1.4.1 - 2026-12-18
 
 ### Reparat
@@ -152,6 +160,13 @@ Prima versiune.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
+
+### 1.5.0 - 2026-12-18
+
+#### Added
+- **Holiday themes.** The app changes its colours by itself and puts a mark beside its name:
+  Christmas (1 December - 1 January) 🎄, Halloween (20 October - 1 November) 🎃 and Easter
+  (Palm Sunday to Easter Monday, Orthodox calendar) 🐣. In light and dark mode alike.
 
 ### 1.4.1 - 2026-12-18
 

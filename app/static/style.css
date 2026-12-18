@@ -283,3 +283,15 @@ button.danger { color: var(--danger); border-color: var(--danger); }
 .picker .row button { white-space: nowrap; }
 .updates { margin-top: 28px; }
 .updates .check { display: flex; align-items: center; gap: 8px; font-weight: normal; }
+
+/* Festive seasons (set in theme.js): accent colours and a mark beside the name */
+:root[data-season="christmas"] { --accent: #1e6b3a; --accent-soft: #e3f1e7; --card-hover: #a9cdb5; }
+:root[data-season="halloween"] { --accent: #b45309; --accent-soft: #fdeedd; --card-hover: #e8c39c; }
+:root[data-season="easter"] { --accent: #6b4fa0; --accent-soft: #efeaf7; --card-hover: #c9bce2; }
+:root[data-theme="dark"][data-season="christmas"] { --accent: #7cc99a; --accent-soft: #1f3326; --card-hover: #3f6b4f; }
+:root[data-theme="dark"][data-season="halloween"] { --accent: #f5a254; --accent-soft: #3a2a1a; --card-hover: #7a5530; }
+:root[data-theme="dark"][data-season="easter"] { --accent: #c3a8ec; --accent-soft: #2e2640; --card-hover: #5e4d80; }
+:root[data-season] .topbar { border-bottom: 2px solid var(--accent); }
+:root[data-season="christmas"] .topbar .brand::after { content: " 🎄"; }
+:root[data-season="halloween"] .topbar .brand::after { content: " 🎃"; }
+:root[data-season="easter"] .topbar .brand::after { content: " 🐣"; }
