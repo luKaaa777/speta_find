@@ -5,6 +5,14 @@
 Formatul urmează [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/), iar numerotarea
 versiunilor urmează [Semantic Versioning](https://semver.org/lang/ro/).
 
+## 1.4.1 - 2026-12-18
+
+### Reparat
+- Lista de modele Google Gemini din Setări nu mai oferă agenții Gemini (de exemplu
+  „antigravity”). Aceștia nu pot completa detaliile: fiecare fișier primea eroarea 400. Dacă
+  un astfel de agent este ales, alegeți în Setări un model Gemini obișnuit și apoi
+  „Recompletează detaliile”.
+
 ## 1.4.0 - 2026-12-17
 
 ### Adăugat
@@ -144,6 +152,13 @@ Prima versiune.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
+
+### 1.4.1 - 2026-12-18
+
+#### Fixed
+- The Google Gemini model list in Settings no longer offers Gemini agents (such as
+  "antigravity"). They cannot fill in the details: every file got error 400. If such an agent
+  is selected, choose a regular Gemini model in Settings, then "Recompletează detaliile".
 
 ### 1.4.0 - 2026-12-17
 
