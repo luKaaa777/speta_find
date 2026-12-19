@@ -1118,9 +1118,7 @@ function settingsForm() {
     local_url: $("#local-url").value.trim(),
     local_model: $("#local-model").value,
     online_service: $("#online-service").value,
-    online_url: $("#online-url").value.trim(),
     online_api_key: $("#online-key").value.trim(),
-    online_model: $("#online-model").value,
   };
 }
 
@@ -1129,7 +1127,6 @@ function showProviderGroups() {
   show($("#settings-local"), provider === "local");
   show($("#settings-online"), provider === "online");
   const service = settingsState.data && settingsState.data.online_services[$("#online-service").value];
-  show($("#online-url-row"), $("#online-service").value === "custom");
   show($("#online-key-optional"), Boolean(service && service.key_optional));
   const link = $("#online-key-link");
   show(link.parentElement, Boolean(service && service.key_url));
@@ -1208,19 +1205,10 @@ function watchPull() {
   tick();
 }
 
-async function loadOnlineModels() {
-  settingsMessage("");
-  const button = $("#online-load");
-  button.disabled = true;
-  try {
-    const form = settingsForm();
-    const data = await api("POST", "/api/settings/models", { ...form, provider: "online" });
-    fillModelSelect($("#online-model"), data.models, form.online_model, S.settings.chooseModel);
-  } catch (err) {
-    settingsMessage(err.message, true);
-  } finally {
-    button.disabled = false;
-  }
+// The online model is picked by the app when the settings are saved (app/llm/pick.py).
+function showOnlineModel(llm) {
+  const model = llm.online_service === $("#online-service").value && llm.online_model.replace(/^models\//, "");
+  $("#online-model").textContent = model ? t("settings.onlineModelNow", { model }) : S.settings.onlineModelAuto;
 }
 
 async function loadSettings() {
@@ -1237,13 +1225,12 @@ async function loadSettings() {
   const service = $("#online-service");
   service.replaceChildren();
   for (const [key, info] of Object.entries(online_services)) {
-    const label = key === "custom" ? info.label : t(info.free ? "settings.free" : "settings.paid", { label: info.label });
+    const label = t(info.free ? "settings.free" : "settings.paid", { label: info.label });
     service.append(el("option", { value: key, text: label, selected: key === llm.online_service }));
   }
-  $("#online-url").value = llm.online_url;
   $("#online-key").value = "";
   $("#online-key").placeholder = llm.online_api_key_set ? S.settings.keySaved : "";
-  fillModelSelect($("#online-model"), [], llm.online_model, S.settings.chooseModel);
+  showOnlineModel(llm);
   showProviderGroups();
   refreshLocalModels(true);
   watchPull();
@@ -1251,11 +1238,10 @@ async function loadSettings() {
 
 document.querySelectorAll("input[name=provider]").forEach((r) => r.addEventListener("change", showProviderGroups));
 $("#online-service").addEventListener("change", () => {
-  fillModelSelect($("#online-model"), [], "", S.settings.chooseModel);
+  showOnlineModel(settingsState.data.llm);
   showProviderGroups();
 });
 $("#local-refresh").addEventListener("click", () => { settingsMessage(""); refreshLocalModels(false); });
-$("#online-load").addEventListener("click", loadOnlineModels);
 
 $("#settings-test").addEventListener("click", async (e) => {
   const button = e.currentTarget;
@@ -1273,8 +1259,12 @@ $("#settings-test").addEventListener("click", async (e) => {
 
 $("#settings-form").addEventListener("submit", async (e) => {
   e.preventDefault();
+  const button = e.submitter;
+  if (button) button.disabled = true;
+  if (selectedProvider() === "online") settingsMessage(S.settings.picking);
   try {
     settingsState.data = await api("PUT", "/api/settings", settingsForm());
+    showOnlineModel(settingsState.data.llm);
     localStorage.removeItem(MODEL_KEY); // a new default in Settings applies to searches again
     $("#search-model").value = "";
     loadSearchModels();
@@ -1283,6 +1273,8 @@ $("#settings-form").addEventListener("submit", async (e) => {
     settingsMessage(S.settings.saved, false);
   } catch (err) {
     settingsMessage(err.message, true);
+  } finally {
+    if (button) button.disabled = false;
   }
 });
 

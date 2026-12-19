@@ -193,19 +193,11 @@
           <p class="warning" data-i18n="settings.onlineWarning"></p>
           <label for="online-service" data-i18n="settings.service"></label>
           <select id="online-service"></select>
-          <div id="online-url-row" hidden>
-            <label for="online-url" data-i18n="settings.serviceUrl"></label>
-            <input id="online-url" autocomplete="off" placeholder="https://…/v1">
-          </div>
           <label for="online-key" data-i18n="settings.apiKey"></label>
           <input id="online-key" type="password" autocomplete="off">
           <p id="online-key-optional" class="muted small" data-i18n="settings.keyOptional" hidden></p>
           <p class="muted small"><a id="online-key-link" target="_blank" rel="noopener noreferrer" data-i18n="settings.getKey"></a></p>
-          <label for="online-model" data-i18n="settings.onlineModel"></label>
-          <div class="row">
-            <select id="online-model"></select>
-            <button type="button" id="online-load" data-i18n="settings.loadModels"></button>
-          </div>
+          <p id="online-model" class="muted small"></p>
         </div>
 
         <p id="settings-message" class="small" hidden></p>

@@ -13,7 +13,7 @@ from typing import Any
 
 import anthropic
 
-from .base import LLMError
+from .base import LLMError, ModelUnusable
 
 
 class AnthropicLLM:
@@ -49,13 +49,13 @@ class AnthropicLLM:
         except anthropic.AuthenticationError as exc:
             raise LLMError("Anthropic nu a acceptat cheia API.") from exc
         except anthropic.PermissionDeniedError as exc:
-            raise LLMError("Această cheie API Anthropic nu are acces la acest model.") from exc
+            raise ModelUnusable("Această cheie API Anthropic nu are acces la acest model.") from exc
         except anthropic.NotFoundError as exc:
-            raise LLMError(f"Anthropic nu oferă modelul „{self.model}”.") from exc
+            raise ModelUnusable(f"Anthropic nu oferă modelul „{self.model}”.") from exc
         except anthropic.RateLimitError as exc:
             raise LLMError("Limita de cereri Anthropic este atinsă momentan; încercați din nou peste un minut.") from exc
         except anthropic.BadRequestError as exc:
-            raise LLMError(f"Anthropic a respins cererea: {exc.message}") from exc
+            raise ModelUnusable(f"Anthropic a respins cererea: {exc.message}") from exc
         except anthropic.APIStatusError as exc:
             raise LLMError(f"Anthropic a returnat o eroare ({exc.status_code}).") from exc
         except anthropic.APIConnectionError as exc:

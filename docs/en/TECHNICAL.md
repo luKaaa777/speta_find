@@ -247,11 +247,17 @@ and take precedence over `.env`.
 | Provider | Implementation |
 |---|---|
 | Local | `app/llm/ollama_llm.py`: `/api/chat` with `format` (JSON schema), `num_ctx` 8192, `keep_alive` 30m |
-| Online, OpenAI-compatible | `app/llm/online_llm.py`: `json_schema`, then `json_object`, then prompt-only; the working mode is remembered. OpenRouter: `:free` models only |
+| Online, OpenAI-compatible | `app/llm/online_llm.py`: `json_schema`, then `json_object`, then prompt-only; the working mode is remembered |
 | Anthropic Claude | `app/llm/anthropic_llm.py`: the official `anthropic` SDK, with `output_config.format` (JSON schema) and `effort: low` |
 | None | `NoLLM` in `app/llm/base.py` |
 
-The available services are defined in `app/llm/config.py` (`ONLINE_SERVICES`). Each search can
+The available services are defined in `app/llm/config.py` (`ONLINE_SERVICES`): Gemini, Mistral,
+Anthropic, OpenAI, DeepSeek and xAI. Staff do not choose the online model: `app/llm/pick.py`
+takes the newest fast model from the key's model list (the service's `fast` patterns, e.g.
+Gemini Flash, GPT mini, Claude Haiku), checks it with one small request and moves to the next if
+the service refuses it. This happens when the settings are saved and again at each start, so a
+retired model is replaced by itself. A saved service that is no longer offered must be set up
+again. Each search can
 use a different model (`POST /api/search` with `model`), listed by `GET /api/search/models`.
 
 ## 5. Security: no login, local only
@@ -292,9 +298,8 @@ Settings are read from environment variables or `.env` (see `.env.example`):
 | `LLM_PROVIDER` | `local` | `local`, `online` or `off`; starting value only |
 | `OLLAMA_URL` | `http://localhost:11434` | The Ollama server (in Docker Compose: `http://ollama:11434`, fixed) |
 | `LOCAL_MODEL` | `gemma3:4b` | Any model installed in Ollama |
-| `ONLINE_SERVICE` | `gemini` | One of the keys of `ONLINE_SERVICES`, or `custom` |
-| `ONLINE_URL` | empty | Only for `custom`: the OpenAI-compatible address, ending in `/v1` |
-| `ONLINE_API_KEY` / `ONLINE_MODEL` | empty | For the online model |
+| `ONLINE_SERVICE` | `gemini` | One of the keys of `ONLINE_SERVICES` |
+| `ONLINE_API_KEY` | empty | For the online service; the app picks the model |
 | `EMBEDDING_MODEL` | `intfloat/multilingual-e5-base` | A model with an ONNX export in its repository (`onnx/model.onnx`, `onnx/tokenizer.json`); only the default is pinned to checked files |
 | `MODELS_DIR` | `DATA_DIR/modele` | Where the embedding model's files are kept (Docker: `/opt/modele`, built in) |
 | `OCR_LANGS` | `ron+eng` | Tesseract languages |

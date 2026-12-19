@@ -10,7 +10,7 @@ then reports:
   - search time per request
 
 The model comes from the environment / .env (LLM_PROVIDER=local|online|off, OLLAMA_URL,
-LOCAL_MODEL, ONLINE_*); choices saved in the app's Settings tab do not apply here.
+LOCAL_MODEL, ONLINE_SERVICE, ONLINE_API_KEY; the online model is picked as in the app); choices saved in the app's Settings tab do not apply here.
 --retrieval-only skips the model entirely (raw keywords + vector search) and reports
 recall only.
 """
@@ -65,6 +65,12 @@ def main() -> int:
 
     init_db()
     llm = load_llm_config()
+    if llm.provider == "online" and not args.retrieval_only:  # as the app does (app/llm/pick.py)
+        from app.llm import make_llm, set_llm
+        from app.llm.pick import pick_model
+
+        llm.online_model = pick_model(llm)
+        set_llm(make_llm(llm))
     label = {"local": f"local / {llm.local_model}", "online": f"online / {llm.online_service} / {llm.online_model}"}
     print(f"Data folder: {settings.data_dir}  Model: {'none' if args.retrieval_only else label.get(llm.provider, 'off')}")
     import_folder.main([str(fixtures)])

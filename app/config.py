@@ -9,7 +9,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 # local: a model on this computer (Ollama), nothing leaves the machine.
-# online: an OpenAI-compatible service (free tiers: Gemini, Groq, OpenRouter, Mistral).
+# online: a service from app/llm/config.py (free plans: Gemini, Mistral); the app picks its model.
 # off: no language model; search still works on keywords and meaning.
 PROVIDERS = ("local", "online", "off")
 PROVIDER_ALIASES = {"ollama": "local", "none": "off", "": "local"}
@@ -58,9 +58,7 @@ class Settings:
     local_model: str = DEFAULT_LOCAL_MODEL
     ollama_url: str = "http://localhost:11434"
     online_service: str = "gemini"
-    online_url: str = ""
     online_api_key: str = ""
-    online_model: str = ""
     embedding_model: str = "intfloat/multilingual-e5-base"
     # Where the embedding model's files are kept. None: a folder "modele" next to the database.
     models_path: Path | None = None
@@ -117,9 +115,7 @@ def load_settings() -> Settings:
         local_model=env.get("LOCAL_MODEL", "").strip() or DEFAULT_LOCAL_MODEL,
         ollama_url=env.get("OLLAMA_URL", "http://localhost:11434").strip().rstrip("/"),
         online_service=env.get("ONLINE_SERVICE", "gemini").strip().lower() or "gemini",
-        online_url=env.get("ONLINE_URL", "").strip().rstrip("/"),
         online_api_key=env.get("ONLINE_API_KEY", "").strip(),
-        online_model=env.get("ONLINE_MODEL", "").strip(),
         embedding_model=env.get("EMBEDDING_MODEL", "intfloat/multilingual-e5-base"),
         models_path=Path(env["MODELS_DIR"]).resolve() if env.get("MODELS_DIR") else None,
         ocr_langs=env.get("OCR_LANGS", "ron+eng"),

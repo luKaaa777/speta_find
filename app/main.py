@@ -25,7 +25,8 @@ from .documents import DocumentError
 from .embeddings import ModelUnavailable, get_embedder, get_index, model_status
 from .guard import refusal
 from .ingest.worker import Worker
-from .llm import LLMError, make_llm
+from .llm import LLMError
+from .llm.pick import pick_model, probe, refresh_model
 from .llm.config import (
     LOCAL_SUGGESTIONS,
     ONLINE_SERVICES,
@@ -59,6 +60,7 @@ async def lifespan(app: FastAPI):
         log.info("Re-queued %d interrupted job(s)", reset)
     archive.startup()
     threading.Thread(target=_preload_models, name="model-preload", daemon=True).start()
+    threading.Thread(target=refresh_model, name="online-model", daemon=True).start()
     worker = Worker()
     worker.start()
     app.state.worker = worker
@@ -359,6 +361,11 @@ def put_app_settings(body: dict[str, Any]):
         config = validate(body, load_llm_config())
     except ConfigError as exc:
         return error_response(400, "invalid_setting", str(exc))
+    if config.provider == "online":
+        try:  # the app picks the model, from the key's own list (pick.py)
+            config.online_model = pick_model(config)
+        except LLMError as exc:
+            return error_response(400, "invalid_setting", f"{str(exc).rstrip('.')}.")
     save_llm_config(config)
     log.info("Language model changed to: %s", config.provider)
     return _settings_payload()
@@ -377,50 +384,31 @@ def test_app_settings(body: dict[str, Any]):
         return {"ok": True, "message": "Nu se folosește niciun model de limbaj.", "seconds": 0}
     started = time.perf_counter()
     try:
-        answer = make_llm(config).complete_json(
-            "You check that a model works. Answer in Romanian.",
-            "Scrie data de 18 martie 2024 în formatul AAAA-LL-ZZ.",
-            {
-                "type": "object",
-                "properties": {"date": {"type": "string"}},
-                "required": ["date"],
-                "additionalProperties": False,
-            },
-        )
+        if config.provider == "online":
+            config.online_model = pick_model(config)
+        answer = probe(config)
     except LLMError as exc:
         return error_response(502, "llm_failed", str(exc))
     seconds = round(time.perf_counter() - started, 1)
     ok = str(answer.get("date", "")).strip() == "2024-03-18"
     message = "Modelul a răspuns corect." if ok else "Modelul a răspuns, dar nu corect. Răspunsurile pot fi nesigure."
+    if config.provider == "online":
+        message += f" Model: {config.online_model.removeprefix('models/')}."
     return {"ok": ok, "message": message, "seconds": seconds}
 
 
 class ModelsBody(BaseModel):
     provider: str
     local_url: str = ""
-    online_service: str = ""
-    online_url: str = ""
-    online_api_key: str = ""
 
 
 @api.post("/settings/models")
 def list_llm_models(body: ModelsBody):
-    from .llm import anthropic_llm, ollama_llm, online_llm
+    """Models installed in Ollama (an online model is picked by the app, see pick.py)."""
+    from .llm import ollama_llm
 
-    current = load_llm_config()
     try:
-        if body.provider == "local":
-            return {"models": ollama_llm.list_models(body.local_url or current.local_url)}
-        service = body.online_service or current.online_service
-        if service not in ONLINE_SERVICES:
-            return error_response(400, "invalid_setting", "Alegeți unul dintre serviciile online din listă.")
-        url = ONLINE_SERVICES[service]["url"] or body.online_url or current.online_url
-        if not url:
-            return error_response(400, "invalid_setting", "Introduceți adresa serviciului online.")
-        key = body.online_api_key or current.online_api_key
-        if ONLINE_SERVICES[service]["kind"] == "anthropic":
-            return {"models": anthropic_llm.list_models(key)}
-        return {"models": online_llm.list_models(url, key, free_only=service == "openrouter")}
+        return {"models": ollama_llm.list_models(body.local_url or load_llm_config().local_url)}
     except LLMError as exc:
         return error_response(502, "llm_failed", str(exc))
 

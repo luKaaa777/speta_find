@@ -254,11 +254,17 @@ prioritate față de `.env`.
 | Furnizor | Implementare |
 |---|---|
 | Local | `app/llm/ollama_llm.py`: `/api/chat` cu `format` (schema JSON), `num_ctx` 8192, `keep_alive` 30m |
-| Online, compatibil OpenAI | `app/llm/online_llm.py`: `json_schema`, apoi `json_object`, apoi doar instrucțiuni; modul care funcționează este reținut. OpenRouter: doar modelele `:free` |
+| Online, compatibil OpenAI | `app/llm/online_llm.py`: `json_schema`, apoi `json_object`, apoi doar instrucțiuni; modul care funcționează este reținut |
 | Anthropic Claude | `app/llm/anthropic_llm.py`: SDK-ul oficial `anthropic`, cu `output_config.format` (schemă JSON) și `effort: low` |
 | Fără model | `NoLLM` din `app/llm/base.py` |
 
-Serviciile disponibile sunt definite în `app/llm/config.py` (`ONLINE_SERVICES`). Fiecare
+Serviciile disponibile sunt definite în `app/llm/config.py` (`ONLINE_SERVICES`): Gemini,
+Mistral, Anthropic, OpenAI, DeepSeek și xAI. Modelul online nu este ales de personal:
+`app/llm/pick.py` ia din lista de modele a cheii cel mai nou model rapid (tiparele `fast` ale
+serviciului, de exemplu Gemini Flash, GPT mini, Claude Haiku), îl verifică printr-o cerere mică
+și trece la următorul dacă serviciul îl refuză. Se face la salvarea setărilor și din nou la
+fiecare pornire, ca un model retras să fie înlocuit singur. Un serviciu salvat care nu mai este
+oferit trebuie configurat din nou. Fiecare
 căutare poate folosi alt model (`POST /api/search` cu `model`), listat de
 `GET /api/search/models`.
 
@@ -302,9 +308,8 @@ Setările se citesc din variabile de mediu sau din `.env` (vedeți `.env.example
 | `LLM_PROVIDER` | `local` | `local`, `online` sau `off`; doar valoarea de pornire |
 | `OLLAMA_URL` | `http://localhost:11434` | Serverul Ollama (în Docker Compose: `http://ollama:11434`, fix) |
 | `LOCAL_MODEL` | `gemma3:4b` | Orice model instalat în Ollama |
-| `ONLINE_SERVICE` | `gemini` | Una dintre cheile din `ONLINE_SERVICES` sau `custom` |
-| `ONLINE_URL` | gol | Doar pentru `custom`: adresa compatibilă OpenAI, terminată în `/v1` |
-| `ONLINE_API_KEY` / `ONLINE_MODEL` | gol | Pentru modelul online |
+| `ONLINE_SERVICE` | `gemini` | Una dintre cheile din `ONLINE_SERVICES` |
+| `ONLINE_API_KEY` | gol | Pentru serviciul online; modelul este ales de aplicație |
 | `EMBEDDING_MODEL` | `intfloat/multilingual-e5-base` | Un model cu export ONNX în depozitul lui (`onnx/model.onnx`, `onnx/tokenizer.json`); doar cel implicit are fișierele fixate și verificate |
 | `MODELS_DIR` | `DATA_DIR/modele` | Unde sunt păstrate fișierele modelului de indexare (Docker: `/opt/modele`, incluse) |
 | `OCR_LANGS` | `ron+eng` | Limbile Tesseract |

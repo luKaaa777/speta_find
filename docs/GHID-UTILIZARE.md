@@ -16,7 +16,7 @@ soluțiilor și corectarea detaliilor. Instalarea și întreținerea sunt descri
 6. [Corectarea titlului și a datei](#6-corectarea-titlului-și-a-datei)
 7. [Alegerea modelului de limbaj](#7-alegerea-modelului-de-limbaj)
 8. [Folderul arhivei](#8-folderul-arhivei)
-9. [Mod luminos și mod întunecat](#9-mod-luminos-și-mod-întunecat)
+9. [Aspect: mod întunecat și teme de sărbători](#9-aspect-mod-întunecat-și-teme-de-sărbători)
 10. [Confidențialitate și siguranța datelor](#10-confidențialitate-și-siguranța-datelor)
 11. [Întrebări frecvente](#11-întrebări-frecvente)
 
@@ -43,8 +43,9 @@ deschide în fereastra ei; închiderea ferestrei o oprește (dacă se proceseaz�
 lângă ceas până termină). Versiunea cu Docker și cea pentru Mac se deschid în browser, la adresa
 **<http://127.0.0.1:8000>** (Chrome, Edge, Firefox sau Safari).
 
-Pe Windows, versiunile noi se instalează singure la pornire. Ele pot fi oprite sau căutate
-acum din **Setări › Actualizări**.
+Pe Windows, programul verifică în fiecare oră dacă există o versiune nouă și o descarcă în
+fundal; versiunea nouă se instalează la următoarea pornire a programului. Actualizările pot fi
+oprite sau căutate imediat din **Setări › Actualizări**.
 
 Nu este nevoie de parolă: aplicația poate fi deschisă doar de pe calculatorul pe care este
 instalată. Blocați calculatorul (Windows: tasta Windows + L; Mac: Ctrl+Cmd+Q) când vă
@@ -278,8 +279,10 @@ verifică dacă spețele găsite tratează cu adevărat situația căutată. Se 
 Recunoașterea textului din scanări și indexul de căutare rulează **întotdeauna** pe acest
 calculator, indiferent de alegere.
 
-După orice schimbare, apăsați **Testează** (verifică dacă modelul răspunde corect), apoi
-**Salvează**. Alegerea se aplică fișierelor adăugate și căutărilor făcute de acum înainte.
+După orice schimbare, apăsați **Salvează**. **Testează** verifică înainte de salvare dacă
+modelul răspunde corect. Alegerea se aplică fișierelor adăugate și căutărilor făcute de acum
+înainte; pentru spețele deja adăugate, folosiți **Recompletează detaliile** (vedeți
+[secțiunea 5](#5-lista-tuturor-spețelor)).
 
 ### Modelul local
 
@@ -302,13 +305,18 @@ ele se pot descărca alte modele locale (necesită internet o singură dată):
 Pentru configurare:
 
 1. Alegeți **Model online**.
-2. Alegeți **Serviciul**. Fiecare este marcat *plan gratuit* (Google Gemini, Groq, OpenRouter,
-   Mistral, Cerebras, Hugging Face) sau *cu plată* (Anthropic Claude, OpenAI, DeepSeek,
-   xAI Grok, Together AI).
+2. Alegeți **Serviciul**. Fiecare este marcat *plan gratuit* (Google Gemini, Mistral) sau
+   *cu plată* (Anthropic Claude, OpenAI, DeepSeek, xAI Grok).
 3. Apăsați **Obțineți o cheie API**: se deschide pagina serviciului unde vă creați un cont și o
    cheie. Copiați cheia în câmpul **Cheie API**.
-4. Apăsați **Încarcă modelele** și alegeți un model din listă.
-5. Apăsați **Testează**, apoi **Salvează**.
+4. Apăsați **Salvează**. Salvarea durează câteva secunde: aplicația caută cel mai nou model
+   rapid pe care îl oferă cheia (de exemplu Gemini Flash la Google, Claude Haiku la Anthropic)
+   și verifică dacă răspunde. Numele modelului apare apoi sub cheie, cu mențiunea
+   *ales automat*.
+
+Modelul nu se alege de mână. La fiecare pornire, aplicația verifică din nou și trece singură la
+un model mai nou sau îl înlocuiește pe unul retras de serviciu. Dacă salvarea nu reușește, un
+mesaj spune de ce: de obicei cheia este greșită sau calculatorul nu are internet.
 
 Cheia este păstrată doar pe acest calculator și nu mai este afișată după salvare. Pentru a o
 schimba, scrieți una nouă; lăsat gol, câmpul păstrează cheia existentă.
@@ -391,13 +399,24 @@ bara de sus. Aplicația reîncearcă singură în fiecare minut.
 
 ---
 
-## 9. Mod luminos și mod întunecat
+## 9. Aspect: mod întunecat și teme de sărbători
 
 ![Căutare în modul întunecat](imagini/cautare-mod-intunecat.png)
 
 Comutatorul **Mod întunecat**, în dreapta barei de sus, schimbă culorile interfeței. Alegerea
 este reținută de browser. Până la prima alegere, aplicația urmează setarea de culori a
 calculatorului. Fișierele deschise își păstrează culorile originale.
+
+De sărbători, aplicația își schimbă singură culorile și pune un semn lângă nume, în ambele
+moduri:
+
+| Temă | Perioada | Semn |
+|---|---|---|
+| Halloween | 20 octombrie – 1 noiembrie | 🎃, culori portocalii |
+| Paște (ortodox) | de la Florii până în a doua zi de Paște | 🐣, culori violet |
+| Crăciun | 1 decembrie – 1 ianuarie | 🎄, culori verzi |
+
+Tema nu schimbă nimic altceva și dispare singură la sfârșitul perioadei.
 
 ---
 
@@ -456,6 +475,19 @@ nou, deci titlul și data corectate manual trebuie corectate încă o dată.
 **Pot goli folderul „Șterse”?**
 Da. Fișierele de acolo nu mai fac parte din arhivă; ștergeți-le când sunteți sigur că nu mai
 aveți nevoie de ele.
+
+**Pot alege eu modelul online?**
+Nu. Aplicația folosește întotdeauna cel mai nou model rapid al serviciului ales, pe care îl
+verifică singură. Așa nu poate fi ales din greșeală un model care nu funcționează.
+
+**Numele modelului online s-a schimbat.**
+Este normal: serviciul a lansat un model mai nou sau l-a retras pe cel vechi, iar aplicația a
+trecut singură la cel nou la pornire. Nu trebuie făcut nimic.
+
+**Serviciul online pe care îl foloseam nu mai apare în listă.**
+Aplicația oferă acum doar serviciile la care poate alege singură modelul: Google Gemini,
+Mistral, Anthropic Claude, OpenAI, DeepSeek și xAI Grok. Alegeți unul dintre ele în **Setări**,
+introduceți cheia lui și salvați (vedeți [secțiunea 7](#modelul-online)).
 
 **Pot adăuga spețe în limba engleză?**
 Da. Aplicația este gândită pentru spețe în limba română, dar recunoaște și texte în engleză.

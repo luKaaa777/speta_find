@@ -22,7 +22,7 @@ with its English meaning in parentheses.
 6. [Correcting the title and date](#6-correcting-the-title-and-date)
 7. [Choosing the language model](#7-choosing-the-language-model)
 8. [The archive folder](#8-the-archive-folder)
-9. [Light and dark mode](#9-light-and-dark-mode)
+9. [Appearance: dark mode and holiday themes](#9-appearance-dark-mode-and-holiday-themes)
 10. [Privacy and data safety](#10-privacy-and-data-safety)
 11. [Frequently asked questions](#11-frequently-asked-questions)
 
@@ -50,8 +50,9 @@ own window; closing the window stops it (if spețe are still being processed, it
 clock until it is done). The Docker version and the Mac version open in the browser, at
 **<http://127.0.0.1:8000>** (Chrome, Edge, Firefox or Safari).
 
-On Windows, new versions install themselves at start-up. They can be turned off, or looked for
-now, in **Setări › Actualizări** (Settings › Updates).
+On Windows, the program checks every hour for a new version and downloads it in the
+background; the new version is installed the next time the program starts. Updates can be turned
+off, or looked for at once, in **Setări › Actualizări** (Settings › Updates).
 
 There is no password: the app can only be opened from the computer it is installed on. Lock the
 computer (Windows: Windows key + L; Mac: Ctrl+Cmd+Q) when you step away, so that no one else can
@@ -289,8 +290,10 @@ checks whether the spețe a search finds really deal with the situation asked ab
 Text recognition for scans and the search index **always** run on this computer, whatever the
 choice.
 
-After any change, click **Testează** (Test), which checks that the model answers correctly, then
-**Salvează** (Save). The choice applies to files added and searches made from then on.
+After any change, click **Salvează** (Save). **Testează** (Test) checks before saving that the
+model answers correctly. The choice applies to files added and searches made from then on; for
+spețe already added, use **Recompletează detaliile** (Fill in the details again, see
+[section 5](#5-the-list-of-all-spețe)).
 
 ### The local model
 
@@ -314,12 +317,17 @@ To set it up:
 
 1. Choose **Model online** (online model).
 2. Choose the **Serviciu** (Service). Each is marked *plan gratuit* (free plan: Google Gemini,
-   Groq, OpenRouter, Mistral, Cerebras, Hugging Face) or *cu plată* (paid: Anthropic Claude,
-   OpenAI, DeepSeek, xAI Grok, Together AI).
+   Mistral) or *cu plată* (paid: Anthropic Claude, OpenAI, DeepSeek, xAI Grok).
 3. Click **Obțineți o cheie API** (Get an API key): the service's page opens, where you create an
    account and a key. Paste the key into **Cheie API** (API key).
-4. Click **Încarcă modelele** (Load models) and pick a model from the list.
-5. Click **Testează** (Test), then **Salvează** (Save).
+4. Click **Salvează** (Save). Saving takes a few seconds: the app looks for the newest fast
+   model the key offers (Gemini Flash at Google, Claude Haiku at Anthropic, say) and checks that
+   it answers. The model's name then shows under the key, marked *ales automat* (picked
+   automatically).
+
+The model is not chosen by hand. At each start the app checks again and moves to a newer model
+by itself, or replaces one the service has retired. If saving does not succeed, a message says
+why: usually the key is wrong or the computer has no internet.
 
 The key is stored on this computer only and is not shown again after saving. To change it,
 type a new one; left empty, the field keeps the existing key.
@@ -406,13 +414,24 @@ If the NAS cannot be reached (network down, NAS switched off), a message appears
 
 ---
 
-## 9. Light and dark mode
+## 9. Appearance: dark mode and holiday themes
 
 ![Search in dark mode](../imagini/cautare-mod-intunecat.png)
 
 The **Mod întunecat** (Dark mode) switch, on the right of the top bar, changes the interface
 colours. The browser remembers the choice. Until the first choice, the app follows the
 computer's colour setting. Open files keep their original colours.
+
+On holidays the app changes its colours by itself and puts a mark beside its name, in both
+modes:
+
+| Theme | Period | Mark |
+|---|---|---|
+| Halloween | 20 October – 1 November | 🎃, orange colours |
+| Easter (Orthodox) | Palm Sunday to Easter Monday | 🐣, purple colours |
+| Christmas | 1 December – 1 January | 🎄, green colours |
+
+The theme changes nothing else and goes away by itself when the period ends.
 
 ---
 
@@ -472,6 +491,19 @@ be corrected once more.
 **Can I empty the Șterse folder?**
 Yes. The files there are no longer part of the archive; delete them once you are sure you no
 longer need them.
+
+**Can I choose the online model myself?**
+No. The app always uses the chosen service's newest fast model, which it checks itself. That way
+a model that does not work cannot be chosen by mistake.
+
+**The online model's name has changed.**
+That is normal: the service released a newer model or retired the old one, and the app moved to
+the new one by itself at start-up. Nothing needs to be done.
+
+**The online service I used is no longer in the list.**
+The app now offers only the services where it can pick the model itself: Google Gemini, Mistral,
+Anthropic Claude, OpenAI, DeepSeek and xAI Grok. Choose one of them in **Setări** (Settings),
+enter its key and save (see [section 7](#the-online-model)).
 
 **Can I add spețe in English?**
 Yes. The app is designed for spețe in Romanian but also recognises text in English.

@@ -121,10 +121,13 @@ def settings(tmp_path):
 
 
 @pytest.fixture
-def client(settings):
-    from app.main import app
+def client(settings, monkeypatch):
+    from app import main
 
-    with TestClient(app) as client:
+    # Saving online settings picks the service's model with real requests; tests stay offline.
+    monkeypatch.setattr(main, "pick_model", lambda config: "picked-model")
+    monkeypatch.setattr(main, "refresh_model", lambda: None)
+    with TestClient(main.app) as client:
         yield client
 
 

@@ -12,6 +12,10 @@ class LLMError(Exception):
     """Raised for any provider failure. The message is safe to show to staff."""
 
 
+class ModelUnusable(LLMError):
+    """The service refuses this model for the app's requests (not a limit or a network fault)."""
+
+
 class LLM(Protocol):
     provider: str
     model: str
@@ -69,7 +73,6 @@ def make_llm(config) -> LLM:
             config.online_base_url,
             config.online_api_key,
             config.online_model,
-            free_only=config.online_service == "openrouter",
         )
     return NoLLM()
 

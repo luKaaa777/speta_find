@@ -43,6 +43,101 @@ def test_online_errors_are_readable(monkeypatch, status, message):
         OnlineLLM("https://example.test/v1", "key", "m").complete_json("s", "u", SCHEMA)
 
 
+@pytest.mark.parametrize("status,unusable", [(400, True), (404, True), (429, False), (500, False)])
+def test_online_errors_say_whether_the_model_is_unusable(monkeypatch, status, unusable):
+    from app.llm import ModelUnusable
+
+    monkeypatch.setattr(httpx, "post", lambda *a, **k: _reply(status))
+    with pytest.raises(LLMError) as info:
+        OnlineLLM("https://example.test/v1", "key", "m").complete_json("s", "u", SCHEMA)
+    assert isinstance(info.value, ModelUnusable) is unusable
+
+
+def test_saving_online_settings_uses_the_picked_model_or_explains(client, monkeypatch):
+    from app import main
+    from app.llm import ModelUnusable
+
+    body = {"provider": "online", "online_service": "gemini", "online_api_key": "k"}
+
+    def none_answers(config):
+        raise ModelUnusable("Serviciul nu oferă acum niciun model potrivit pentru această cheie")
+
+    monkeypatch.setattr(main, "pick_model", none_answers)
+    r = client.put("/api/settings", json=body)
+    assert r.status_code == 400 and "niciun model potrivit" in r.json()["error"]["message"]
+    assert client.get("/api/settings").json()["llm"]["provider"] == "local"  # nothing saved
+
+    monkeypatch.setattr(main, "pick_model", lambda config: "models/gemini-9-flash")
+    assert client.put("/api/settings", json=body).status_code == 200
+    assert client.get("/api/settings").json()["llm"]["online_model"] == "models/gemini-9-flash"
+
+
+@pytest.mark.parametrize(
+    "service,ids,best",
+    [
+        ("gemini", ["models/gemini-2.5-flash", "models/gemini-3.8-flash", "models/gemini-3.8-flash-lite",
+                    "models/gemini-3.8-pro", "models/gemini-4-flash-preview-05-2027", "models/antigravity-preview-09-2026"],
+         "models/gemini-4-flash-preview-05-2027"),
+        ("gemini", ["models/gemini-3.8-flash", "models/gemini-3.8-flash-preview-01-2026"], "models/gemini-3.8-flash"),
+        ("openai", ["gpt-5", "gpt-5-mini", "gpt-5-mini-2025-08-07", "gpt-4.1-mini", "gpt-5.2-mini", "o4-mini"], "gpt-5.2-mini"),
+        ("anthropic", ["claude-opus-5-5", "claude-haiku-5-5", "claude-haiku-4-5-20251001", "claude-3-5-haiku-20241022"],
+         "claude-haiku-5-5"),
+        ("mistral", ["mistral-large-latest", "mistral-small-2506", "mistral-small-latest", "mistral-ocr-latest"],
+         "mistral-small-latest"),
+        ("deepseek", ["deepseek-reasoner", "deepseek-chat"], "deepseek-chat"),
+        ("xai", ["grok-4", "grok-3-mini", "grok-4-fast-non-reasoning", "grok-4-1-fast-non-reasoning", "grok-4-fast-reasoning"],
+         "grok-4-1-fast-non-reasoning"),
+    ],
+)
+def test_the_newest_fast_model_comes_first(service, ids, best):
+    from app.llm.pick import candidates
+
+    assert candidates(service, ids)[0] == best
+
+
+def test_pick_skips_models_the_service_refuses(monkeypatch):
+    from app.llm import ModelUnusable, pick
+    from app.llm.config import load_llm_config
+
+    config = load_llm_config()
+    config.online_service, config.online_api_key = "gemini", "k"
+    monkeypatch.setattr(pick, "list_ids", lambda c: ["models/gemini-3-flash", "models/gemini-4-flash", "models/gemini-2-flash"])
+    tried = []
+
+    def probe(c):
+        tried.append(c.online_model)
+        if c.online_model.endswith("4-flash"):
+            raise ModelUnusable("no")
+        return {"date": "2024-03-18"}
+
+    monkeypatch.setattr(pick, "probe", probe)
+    assert pick.pick_model(config) == "models/gemini-3-flash"
+    assert tried == ["models/gemini-4-flash", "models/gemini-3-flash"]
+
+    def limited(c):
+        raise LLMError("limit")
+
+    monkeypatch.setattr(pick, "probe", limited)  # a limit, not the model: keep the best one
+    assert pick.pick_model(config) == "models/gemini-4-flash"
+
+    monkeypatch.setattr(pick, "list_ids", lambda c: ["models/gemini-3.8-pro"])
+    with pytest.raises(ModelUnusable):
+        pick.pick_model(config)
+
+
+def test_a_service_no_longer_offered_must_be_set_up_again(client):
+    import json
+
+    from app.db import get_conn
+    from app.llm.config import load_llm_config
+
+    saved = {"provider": "online", "online_service": "groq", "online_api_key": "groq-key", "online_model": "llama"}
+    with get_conn() as conn:
+        conn.execute("INSERT INTO settings (key, value, updated_at) VALUES ('llm', ?, '')", (json.dumps(saved),))
+    config = load_llm_config()
+    assert (config.online_service, config.online_api_key, config.online_model) == ("gemini", "", "")
+
+
 def test_local_server_down_raises_llm_error():
     from app.llm.ollama_llm import OllamaLLM
 
@@ -59,23 +154,20 @@ def test_settings_default_is_local_and_hides_key(client):
 
 
 def test_settings_save_online_keeps_key_secret_and_switches_model(client):
-    r = client.put("/api/settings", json={"provider": "online", "online_service": "groq", "online_model": "m1"})
+    r = client.put("/api/settings", json={"provider": "online", "online_service": "mistral"})
     assert r.status_code == 400 and "cheia API" in r.json()["error"]["message"]
 
-    r = client.put(
-        "/api/settings",
-        json={"provider": "online", "online_service": "groq", "online_model": "m1", "online_api_key": "secret-1"},
-    )
+    r = client.put("/api/settings", json={"provider": "online", "online_service": "mistral", "online_api_key": "secret-1"})
     assert r.status_code == 200
     assert r.json()["llm"]["online_api_key_set"] is True
     assert "secret-1" not in r.text
     llm = get_llm()
-    assert llm.provider == "online" and llm.model == "m1" and llm.api_key == "secret-1"
-    assert llm.base_url == "https://api.groq.com/openai/v1"
+    assert llm.provider == "online" and llm.model == "picked-model" and llm.api_key == "secret-1"
+    assert llm.base_url == "https://api.mistral.ai/v1"
 
     # Saving again with an empty key field keeps the stored key.
-    client.put("/api/settings", json={"provider": "online", "online_model": "m2", "online_api_key": ""})
-    assert get_llm().api_key == "secret-1" and get_llm().model == "m2"
+    client.put("/api/settings", json={"provider": "online", "online_api_key": ""})
+    assert get_llm().api_key == "secret-1"
 
 
 def test_settings_off_means_search_and_upload_still_work(client, tmp_path):
@@ -178,11 +270,11 @@ def test_search_model_options(client):
 
     client.put(
         "/api/settings",
-        json={"provider": "online", "online_service": "gemini", "online_model": "gm", "online_api_key": "k"},
+        json={"provider": "online", "online_service": "gemini", "online_api_key": "k"},
     )
     data = client.get("/api/search/models").json()
-    assert data["default"] == {"provider": "online", "model": "gm"}
-    assert ("online", "gm", "Google Gemini") in [(o["provider"], o["model"], o["service"]) for o in data["options"]]
+    assert data["default"] == {"provider": "online", "model": "picked-model"}
+    assert ("online", "picked-model", "Google Gemini") in [(o["provider"], o["model"], o["service"]) for o in data["options"]]
     assert "k" not in [o["model"] for o in data["options"]]
 
 
@@ -262,17 +354,17 @@ def test_claude_model_list_keeps_structured_output_models_newest_first(monkeypat
 def test_settings_claude_routes_to_anthropic_sdk_and_key_is_optional(client):
     from app.llm.anthropic_llm import AnthropicLLM
 
-    r = client.put("/api/settings", json={"provider": "online", "online_service": "anthropic", "online_model": "claude-opus-5-5"})
+    r = client.put("/api/settings", json={"provider": "online", "online_service": "anthropic"})
     assert r.status_code == 200
     services = r.json()["online_services"]
     assert services["anthropic"]["key_optional"] is True and services["anthropic"]["free"] is False
-    assert services["groq"]["key_optional"] is False and services["groq"]["free"] is True
+    assert services["gemini"]["key_optional"] is False and services["gemini"]["free"] is True
     assert isinstance(get_llm(), AnthropicLLM)
     # Another service still needs a key.
-    r = client.put("/api/settings", json={"provider": "online", "online_service": "deepseek", "online_model": "deepseek-chat"})
+    r = client.put("/api/settings", json={"provider": "online", "online_service": "deepseek"})
     assert r.status_code == 400
     options = client.get("/api/search/models").json()["options"]
-    assert ("online", "claude-opus-5-5", "Anthropic Claude") in [(o["provider"], o["model"], o["service"]) for o in options]
+    assert ("online", "picked-model", "Anthropic Claude") in [(o["provider"], o["model"], o["service"]) for o in options]
 
 
 def test_online_retries_without_temperature_when_model_rejects_it(monkeypatch):

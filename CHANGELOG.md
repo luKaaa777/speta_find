@@ -5,6 +5,20 @@
 Formatul urmează [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/), iar numerotarea
 versiunilor urmează [Semantic Versioning](https://semver.org/lang/ro/).
 
+## 1.6.0 - 2026-12-19
+
+### Modificat
+- **Modelul online este ales automat.** În Setări se aleg doar serviciul și cheia API; la
+  salvare, aplicația ia cel mai nou model rapid pe care îl oferă cheia (de exemplu Gemini
+  Flash, Claude Haiku, GPT mini) și verifică dacă răspunde. La fiecare pornire verifică din
+  nou, trece singură la un model mai nou și înlocuiește un model retras de serviciu. Așa nu
+  mai poate fi ales din greșeală un model care nu funcționează (cum a fost „antigravity”).
+- Serviciile online oferite sunt Google Gemini, Mistral, Anthropic Claude, OpenAI, DeepSeek
+  și xAI Grok. Groq, OpenRouter, Cerebras, Hugging Face, Together AI și opțiunea „Altul” au
+  fost scoase; un calculator care folosea unul dintre ele cere o nouă configurare în Setări.
+- Ghidul de utilizare descrie alegerea automată a modelului, verificarea orară a
+  actualizărilor și temele de sărbători.
+
 ## 1.5.1 - 2026-12-18
 
 ### Modificat
@@ -166,6 +180,20 @@ Prima versiune.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
+
+### 1.6.0 - 2026-12-19
+
+#### Changed
+- **The online model is picked automatically.** Settings ask only for the service and the API
+  key; on saving, the app takes the newest fast model the key offers (Gemini Flash, Claude
+  Haiku, GPT mini, say) and checks that it answers. At each start it checks again, moves to a
+  newer model by itself and replaces one the service has retired. A model that does not work
+  (as "antigravity" did) can no longer be chosen by mistake.
+- The online services offered are Google Gemini, Mistral, Anthropic Claude, OpenAI, DeepSeek
+  and xAI Grok. Groq, OpenRouter, Cerebras, Hugging Face, Together AI and the "Altul" (other)
+  option were removed; a computer that used one of them asks to be set up again in Settings.
+- The user guide describes the automatic model choice, the hourly update check and the holiday
+  themes.
 
 ### 1.5.1 - 2026-12-18
 

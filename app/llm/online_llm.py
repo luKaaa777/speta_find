@@ -1,6 +1,6 @@
-"""Online model through any OpenAI-compatible chat API (Gemini, Groq, OpenRouter, Mistral, ...).
+"""Online model through an OpenAI-compatible chat API (Gemini, Mistral, OpenAI, DeepSeek, xAI).
 
-Free services differ in how much of the JSON-schema feature they support, so the
+Services differ in how much of the JSON-schema feature they support, so the
 adapter tries a strict schema first, then plain JSON mode, then instructions only,
 and remembers what worked. Every answer is checked by the caller either way.
 """
@@ -14,7 +14,7 @@ from typing import Any
 
 import httpx
 
-from .base import LLMError, parse_json_text
+from .base import LLMError, ModelUnusable, parse_json_text
 
 MODES = ("json_schema", "json_object", "prompt")
 # Model lists also hold models that cannot chat; leave those out of the choice.
@@ -28,11 +28,10 @@ NOT_CHAT = re.compile(
 class OnlineLLM:
     provider = "online"
 
-    def __init__(self, base_url: str, api_key: str, model: str, free_only: bool = False):
+    def __init__(self, base_url: str, api_key: str, model: str):
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
         self.model = model
-        self.free_only = free_only
         self._mode = 0
         self._temperature = True  # some models (e.g. OpenAI reasoning models) only accept the default
         self._lock = threading.Lock()
@@ -108,13 +107,14 @@ def _raise_for_status(response: httpx.Response, model: str) -> None:
     if code in (401, 403):
         raise LLMError("Serviciul online nu a acceptat cheia API.")
     if code == 404:
-        raise LLMError(f"Serviciul online nu oferă modelul „{model}”.")
+        raise ModelUnusable(f"Serviciul online nu oferă modelul „{model}”.")
     if code == 429:
         raise LLMError(
             "Limita gratuită de cereri a serviciului online este epuizată momentan. "
             "Așteptați un minut sau treceți la modelul local."
         )
-    raise LLMError(f"Serviciul online a returnat o eroare ({code}).")
+    error = ModelUnusable if code in (400, 422) else LLMError  # 400/422 even after every format
+    raise error(f"Serviciul online a returnat o eroare ({code}).")
 
 
 def _content(response: httpx.Response) -> str:
@@ -130,7 +130,7 @@ def _content(response: httpx.Response) -> str:
     return content
 
 
-def list_models(base_url: str, api_key: str, free_only: bool = False) -> list[str]:
+def list_models(base_url: str, api_key: str) -> list[str]:
     if not api_key:
         raise LLMError("Introduceți mai întâi cheia API.")
     try:
@@ -149,8 +149,6 @@ def list_models(base_url: str, api_key: str, free_only: bool = False) -> list[st
         ids = [m["id"] for m in items if isinstance(m, dict) and m.get("id")]
     except (ValueError, KeyError, TypeError) as exc:
         raise LLMError("Serviciul online a returnat o listă de modele ilizibilă.") from exc
-    if free_only:
-        ids = [i for i in ids if i.endswith(":free")]
     ids = [i for i in ids if not NOT_CHAT.search(i)]
     # Gemini lists its models as "models/<name>"; the chat endpoint takes either form.
     return sorted(set(ids))
