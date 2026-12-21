@@ -5,6 +5,20 @@
 Formatul urmează [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/), iar numerotarea
 versiunilor urmează [Semantic Versioning](https://semver.org/lang/ro/).
 
+## 1.6.1 - 2026-12-21
+
+### Adăugat
+- **Butonul „Reîncearcă erorile”** în *Toate spețele*: reia dintr-o dată fișierele eșuate și
+  completează detaliile spețelor la care nu au fost completate.
+
+### Reparat
+- Când serverele serviciului online sunt supraîncărcate (eroarea 503 de la Google Gemini, 529
+  de la Claude), aplicația reîncearcă singură de două ori, după 3 și 10 secunde. Dacă tot nu
+  merge, mesajul spune clar că problema este la serviciu (de exemplu la Google Gemini), nu în
+  aplicație, și că detaliile se reiau cu „Reîncearcă erorile”.
+- Alegerea automată a modelului ia un model stabil înaintea unei versiuni *preview* mai noi;
+  versiunile *preview* sunt cele mai des supraîncărcate.
+
 ## 1.6.0 - 2026-12-19
 
 ### Modificat
@@ -180,6 +194,20 @@ Prima versiune.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
+
+### 1.6.1 - 2026-12-21
+
+#### Added
+- **The "Reîncearcă erorile" (Retry errors) button** in *Toate spețele*: takes up failed files
+  and fills in the details of spețe that did not get them, all at once.
+
+#### Fixed
+- When the online service's servers are overloaded (error 503 from Google Gemini, 529 from
+  Claude), the app tries again by itself twice, after 3 and 10 seconds. If that does not help,
+  the message says plainly that the problem is on the service's side (Google Gemini's, say),
+  not in the app, and that "Reîncearcă erorile" takes the details up again.
+- The automatic model choice takes a stable model before a newer *preview* one; previews are
+  the most often overloaded.
 
 ### 1.6.0 - 2026-12-19
 

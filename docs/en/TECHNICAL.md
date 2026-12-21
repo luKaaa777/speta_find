@@ -247,13 +247,13 @@ and take precedence over `.env`.
 | Provider | Implementation |
 |---|---|
 | Local | `app/llm/ollama_llm.py`: `/api/chat` with `format` (JSON schema), `num_ctx` 8192, `keep_alive` 30m |
-| Online, OpenAI-compatible | `app/llm/online_llm.py`: `json_schema`, then `json_object`, then prompt-only; the working mode is remembered |
+| Online, OpenAI-compatible | `app/llm/online_llm.py`: `json_schema`, then `json_object`, then prompt-only; the working mode is remembered. On 500/502/503/504 (an overloaded service) the request is tried twice more, after 3 and 10 s |
 | Anthropic Claude | `app/llm/anthropic_llm.py`: the official `anthropic` SDK, with `output_config.format` (JSON schema) and `effort: low` |
 | None | `NoLLM` in `app/llm/base.py` |
 
 The available services are defined in `app/llm/config.py` (`ONLINE_SERVICES`): Gemini, Mistral,
 Anthropic, OpenAI, DeepSeek and xAI. Staff do not choose the online model: `app/llm/pick.py`
-takes the newest fast model from the key's model list (the service's `fast` patterns, e.g.
+takes the newest stable fast model from the key's model list (a *preview* only when nothing else is offered; the service's `fast` patterns, e.g.
 Gemini Flash, GPT mini, Claude Haiku), checks it with one small request and moves to the next if
 the service refuses it. This happens when the settings are saved and again at each start, so a
 retired model is replaced by itself. A saved service that is no longer offered must be set up

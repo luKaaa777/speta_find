@@ -835,6 +835,22 @@ $("#docs-redo-all").addEventListener("click", async () => {
     showError($("#docs-error"), err.message);
   }
 });
+$("#docs-retry-failed").addEventListener("click", async (e) => {
+  const button = e.currentTarget, message = $("#docs-message");
+  button.disabled = true;
+  try {
+    const r = await api("POST", "/api/documents/retry-failed");
+    showError($("#docs-error"), "");
+    message.textContent = r.files || r.details ? t("docs.retryQueued", r) : S.docs.retryNone;
+    show(message, true);
+    loadDocs();
+  } catch (err) {
+    show(message, false);
+    showError($("#docs-error"), err.message);
+  } finally {
+    button.disabled = false;
+  }
+});
 $("#docs-prev").addEventListener("click", () => { state.docs.page -= 1; loadDocs(); });
 $("#docs-next").addEventListener("click", () => { state.docs.page += 1; loadDocs(); });
 

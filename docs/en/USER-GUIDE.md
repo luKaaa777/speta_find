@@ -246,7 +246,11 @@ The **Toate spețele** (All spețe) tab shows the whole archive, 50 files per pa
   for every ready speță; the work happens in the background and search keeps working
   meanwhile. If the model does not answer (a free plan's limit was reached, say), the speță
   keeps the details it had and a message appears under its title; try again later.
-- **Reîncearcă** (Retry): processes a failed file again (or one another computer left
+- **Reîncearcă erorile** (Retry errors, at the top, next to the search box): takes up everything
+  that did not succeed at once: processes *Eșuat* (failed) files again and fills in the details
+  of spețe that did not get them (when the online service's servers were overloaded, say). The
+  work happens in the background; a message says how many files and spețe were taken up.
+- **Reîncearcă** (Retry): processes a single failed file again (or one another computer left
   unfinished, see [section 8](#the-archive-on-a-nas-several-computers)).
 - **Șterge** (Delete): takes the speță out of the archive, after confirmation. The file is not
   destroyed: it is moved to the **Șterse** (Deleted) subfolder of the archive folder, where it
@@ -491,6 +495,13 @@ be corrected once more.
 **Can I empty the Șterse folder?**
 Yes. The files there are no longer part of the archive; delete them once you are sure you no
 longer need them.
+
+**The message under the title says Google Gemini's servers are overloaded.**
+Google's servers are too busy at that moment, usually at peak hours; the problem is on Google's
+side, not in the app or the file. The app tries again by itself twice, a few seconds apart. If
+the message stays, wait a few minutes and click **Reîncearcă erorile** (Retry errors) in
+*Toate spețele* (All spețe). The file can be searched meanwhile; only its title, type and date
+wait. The same message can appear, with another name, for the other services.
 
 **Can I choose the online model myself?**
 No. The app always uses the chosen service's newest fast model, which it checks itself. That way

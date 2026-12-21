@@ -16,6 +16,17 @@ class ModelUnusable(LLMError):
     """The service refuses this model for the app's requests (not a limit or a network fault)."""
 
 
+class ServiceBusy(LLMError):
+    """The service's servers are overloaded (503, Anthropic's 529): try again in a few minutes."""
+
+
+def busy(label: str, code: int) -> ServiceBusy:
+    return ServiceBusy(
+        f"Serverele {label} sunt supraîncărcate momentan (eroare {code}). Problema este la {label}, "
+        "nu în aplicație sau în fișier. Încercați din nou peste câteva minute."
+    )
+
+
 class LLM(Protocol):
     provider: str
     model: str
@@ -67,12 +78,14 @@ def make_llm(config) -> LLM:
 
         return AnthropicLLM(config.online_api_key, config.online_model)
     if config.provider == "online":
+        from .config import ONLINE_SERVICES
         from .online_llm import OnlineLLM
 
         return OnlineLLM(
             config.online_base_url,
             config.online_api_key,
             config.online_model,
+            label=ONLINE_SERVICES[config.online_service]["label"],
         )
     return NoLLM()
 

@@ -24,8 +24,8 @@ def probe(config: LLMConfig) -> dict:
 
 
 def candidates(service: str, ids: list[str]) -> list[str]:
-    """The service's fast models, best first: earlier pattern, newer version, not a preview,
-    the alias rather than a dated copy. A version without digits ("latest") counts as newest."""
+    """The service's fast models, best first: earlier pattern, stable before preview (previews
+    are the first to be overloaded), newer version, the alias rather than a dated copy. A version without digits ("latest") counts as newest."""
     ranked = []
     for rank, pattern in enumerate(ONLINE_SERVICES[service]["fast"]):
         for model in ids:
@@ -33,7 +33,7 @@ def candidates(service: str, ids: list[str]) -> list[str]:
             if match:
                 numbers = [int(n) for n in re.findall(r"\d+", match.group(1))][:4]
                 version = tuple(-n for n in numbers + [0] * (4 - len(numbers))) if numbers else (float("-inf"),)
-                ranked.append((rank, version, bool(re.search(r"preview|exp|beta", model)), len(model), model))
+                ranked.append((rank, bool(re.search(r"preview|exp|beta", model)), version, len(model), model))
     return list(dict.fromkeys(r[-1] for r in sorted(ranked)))
 
 

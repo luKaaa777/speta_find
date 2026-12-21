@@ -254,13 +254,13 @@ prioritate față de `.env`.
 | Furnizor | Implementare |
 |---|---|
 | Local | `app/llm/ollama_llm.py`: `/api/chat` cu `format` (schema JSON), `num_ctx` 8192, `keep_alive` 30m |
-| Online, compatibil OpenAI | `app/llm/online_llm.py`: `json_schema`, apoi `json_object`, apoi doar instrucțiuni; modul care funcționează este reținut |
+| Online, compatibil OpenAI | `app/llm/online_llm.py`: `json_schema`, apoi `json_object`, apoi doar instrucțiuni; modul care funcționează este reținut. La 500/502/503/504 (serviciu supraîncărcat) cererea este reluată de două ori, după 3 și 10 s |
 | Anthropic Claude | `app/llm/anthropic_llm.py`: SDK-ul oficial `anthropic`, cu `output_config.format` (schemă JSON) și `effort: low` |
 | Fără model | `NoLLM` din `app/llm/base.py` |
 
 Serviciile disponibile sunt definite în `app/llm/config.py` (`ONLINE_SERVICES`): Gemini,
 Mistral, Anthropic, OpenAI, DeepSeek și xAI. Modelul online nu este ales de personal:
-`app/llm/pick.py` ia din lista de modele a cheii cel mai nou model rapid (tiparele `fast` ale
+`app/llm/pick.py` ia din lista de modele a cheii cel mai nou model rapid stabil (o versiune *preview* doar dacă nu există alta; tiparele `fast` ale
 serviciului, de exemplu Gemini Flash, GPT mini, Claude Haiku), îl verifică printr-o cerere mică
 și trece la următorul dacă serviciul îl refuză. Se face la salvarea setărilor și din nou la
 fiecare pornire, ca un model retras să fie înlocuit singur. Un serviciu salvat care nu mai este

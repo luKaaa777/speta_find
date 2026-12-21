@@ -285,6 +285,11 @@ def redo_all_details():
     return documents.redo_all_details()
 
 
+@api.post("/documents/retry-failed")
+def retry_failed_docs():
+    return documents.retry_all_failed()
+
+
 @api.post("/documents/{doc_id}/details")
 def redo_details(doc_id: str):
     return documents.redo_details(doc_id)

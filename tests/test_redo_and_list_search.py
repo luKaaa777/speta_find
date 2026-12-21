@@ -153,3 +153,37 @@ def test_the_model_reads_the_same_text_as_the_first_time(client, tmp_path):
     doc_id = upload(client, make_pdf(tmp_path, pages, "lung.pdf"))[0]["id"]
     wait_done(client, doc_id)
     assert stored_text(doc_id).split() == document_text(pages).split()
+
+
+# --- the "Reîncearcă erorile" button ------------------------------------------------
+
+class BusyLLM:
+    """Google's servers overloaded (503)."""
+
+    provider = "fake"
+    model = "busy"
+
+    def complete_json(self, system, user, schema):
+        from app.llm.base import busy
+
+        raise busy("Google Gemini", 503)
+
+
+def test_retry_errors_takes_up_failed_files_and_missing_details(client, tmp_path):
+    assert client.post("/api/documents/retry-failed").json() == {"files": 0, "details": 0}
+
+    set_llm(BusyLLM())
+    good = upload(client, make_pdf(tmp_path, ["Testament. 18.03.2024"], "t.pdf"))[0]["id"]
+    error = wait_done(client, good)["error"]
+    # Staff are told it is Google's side and what to press.
+    assert "Google Gemini" in error and "supraîncărcate" in error and "Reîncearcă erorile" in error
+    broken = upload(client, ("broken.pdf", b"%PDF-1.4\nthis is not really a pdf"))[0]["id"]
+    assert wait_done(client, broken)["status"] == "failed"
+
+    set_llm(BetterLLM())  # Google answers again
+    r = client.post("/api/documents/retry-failed")
+    assert r.status_code == 200 and r.json() == {"files": 1, "details": 1}
+    doc = wait_done(client, good)
+    assert doc["doc_type"] == "will" and doc["error"] is None
+    assert wait_done(client, broken)["status"] == "failed"  # still broken, but it was tried again
+

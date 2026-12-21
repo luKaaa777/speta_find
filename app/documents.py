@@ -294,6 +294,29 @@ def retry_document(doc_id: str) -> dict[str, Any]:
     return queued
 
 
+def retry_all_failed() -> dict[str, int]:
+    """The "Reîncearcă erorile" button: files that failed are processed again, and files whose
+    details the model did not give (its service overloaded, say) are read again."""
+    from .ingest.worker import notify_worker, queue_details
+    from .llm import get_llm
+
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT id, status FROM documents WHERE status IN ('failed', 'processing', 'queued')"
+            " OR (status = 'ready' AND error IS NOT NULL AND details IS NOT 'pending') ORDER BY uploaded_at"
+        ).fetchall()
+    files = 0
+    for row in rows:
+        if row["status"] != "ready" and get_document(row["id"])["can_retry"]:
+            retry_document(row["id"])
+            files += 1
+    details = 0
+    if get_llm().provider != "off":  # with no model there is nothing to read again
+        details = queue_details([r["id"] for r in rows if r["status"] == "ready"])
+        notify_worker()
+    return {"files": files, "details": details}
+
+
 def _redo_error(doc: dict[str, Any]) -> str | None:
     """Why the language model cannot read this document again now, if it cannot."""
     if doc["status"] != "ready":

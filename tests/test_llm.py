@@ -77,7 +77,9 @@ def test_saving_online_settings_uses_the_picked_model_or_explains(client, monkey
     [
         ("gemini", ["models/gemini-2.5-flash", "models/gemini-3.8-flash", "models/gemini-3.8-flash-lite",
                     "models/gemini-3.8-pro", "models/gemini-4-flash-preview-05-2027", "models/antigravity-preview-09-2026"],
-         "models/gemini-4-flash-preview-05-2027"),
+         "models/gemini-3.8-flash"),  # stable before a newer preview
+        ("gemini", ["models/gemini-4-flash-preview-05-2027", "models/gemini-3.8-flash-lite"],
+         "models/gemini-4-flash-preview-05-2027"),  # a preview when nothing stable is offered
         ("gemini", ["models/gemini-3.8-flash", "models/gemini-3.8-flash-preview-01-2026"], "models/gemini-3.8-flash"),
         ("openai", ["gpt-5", "gpt-5-mini", "gpt-5-mini-2025-08-07", "gpt-4.1-mini", "gpt-5.2-mini", "o4-mini"], "gpt-5.2-mini"),
         ("anthropic", ["claude-opus-5-5", "claude-haiku-5-5", "claude-haiku-4-5-20251001", "claude-3-5-haiku-20241022"],
@@ -136,6 +138,38 @@ def test_a_service_no_longer_offered_must_be_set_up_again(client):
         conn.execute("INSERT INTO settings (key, value, updated_at) VALUES ('llm', ?, '')", (json.dumps(saved),))
     config = load_llm_config()
     assert (config.online_service, config.online_api_key, config.online_model) == ("gemini", "", "")
+
+
+def test_online_retries_an_overloaded_service(monkeypatch):
+    from app.llm import online_llm
+
+    replies = [_reply(503), _reply(503), _reply(200)]
+    monkeypatch.setattr(httpx, "post", lambda *a, **k: replies.pop(0))
+    monkeypatch.setattr(online_llm.time, "sleep", lambda s: None)
+    assert OnlineLLM("https://example.test/v1", "key", "m").complete_json("s", "u", SCHEMA) == {"a": "ok"}
+
+    monkeypatch.setattr(httpx, "post", lambda *a, **k: _reply(503))  # still overloaded: say whose side
+    from app.llm import ServiceBusy
+
+    with pytest.raises(ServiceBusy, match="Serverele Google Gemini sunt supraîncărcate.*Problema este la Google Gemini"):
+        OnlineLLM("https://example.test/v1", "key", "m", label="Google Gemini").complete_json("s", "u", SCHEMA)
+
+
+def test_claude_overloaded_names_anthropic(monkeypatch):
+    import anthropic
+
+    from app.llm import ServiceBusy
+    from app.llm.anthropic_llm import AnthropicLLM
+
+    llm = AnthropicLLM("key", "claude-haiku-5-5")
+    request = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+
+    def overloaded(*a, **k):
+        raise anthropic.InternalServerError("Overloaded", response=httpx.Response(529, request=request), body=None)
+
+    monkeypatch.setattr(llm, "_create", overloaded)
+    with pytest.raises(ServiceBusy, match="Anthropic Claude"):
+        llm.complete_json("s", "u", SCHEMA)
 
 
 def test_local_server_down_raises_llm_error():

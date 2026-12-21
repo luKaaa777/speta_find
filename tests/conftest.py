@@ -101,6 +101,14 @@ class FailingLLM:
         raise LLMError("The language model is unavailable (test).")
 
 
+@pytest.fixture(autouse=True)
+def no_retry_waits(monkeypatch):
+    """An overloaded online service is retried after a few seconds; tests do not wait."""
+    from app.llm import online_llm
+
+    monkeypatch.setattr(online_llm, "RETRY_WAITS", (0, 0))
+
+
 @pytest.fixture
 def settings(tmp_path):
     s = Settings(

@@ -13,7 +13,7 @@ from typing import Any
 
 import anthropic
 
-from .base import LLMError, ModelUnusable
+from .base import LLMError, ModelUnusable, busy
 
 
 class AnthropicLLM:
@@ -57,6 +57,8 @@ class AnthropicLLM:
         except anthropic.BadRequestError as exc:
             raise ModelUnusable(f"Anthropic a respins cererea: {exc.message}") from exc
         except anthropic.APIStatusError as exc:
+            if exc.status_code >= 500:  # 529: overloaded
+                raise busy("Anthropic Claude", exc.status_code) from exc
             raise LLMError(f"Anthropic a returnat o eroare ({exc.status_code}).") from exc
         except anthropic.APIConnectionError as exc:
             raise LLMError(

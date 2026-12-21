@@ -236,7 +236,11 @@ Fila **Toate spețele** arată întreaga arhivă, câte 50 de fișiere pe pagin�
   lucrul se face în fundal, iar căutarea funcționează între timp. Dacă modelul nu răspunde
   (de exemplu, s-a atins limita unui plan gratuit), speța își păstrează detaliile de până
   atunci și apare un mesaj sub titlu; încercați din nou mai târziu.
-- **Reîncearcă:** procesează din nou un fișier eșuat (sau unul lăsat neterminat de alt
+- **Reîncearcă erorile** (sus, lângă căutare): reia dintr-o dată tot ce nu a reușit:
+  procesează din nou fișierele *Eșuate* și completează detaliile spețelor la care nu au fost
+  completate (de exemplu când serverele serviciului online erau supraîncărcate). Lucrul se
+  face în fundal; un mesaj spune câte fișiere și câte spețe au fost reluate.
+- **Reîncearcă:** procesează din nou un singur fișier eșuat (sau unul lăsat neterminat de alt
   calculator, vedeți [secțiunea 8](#arhiva-pe-nas-mai-multe-calculatoare)).
 - **Șterge:** scoate speța din arhivă, după confirmare. Fișierul nu este distrus: este mutat
   în subfolderul **Șterse** al folderului arhivei, de unde poate fi recuperat (vedeți
@@ -475,6 +479,13 @@ nou, deci titlul și data corectate manual trebuie corectate încă o dată.
 **Pot goli folderul „Șterse”?**
 Da. Fișierele de acolo nu mai fac parte din arhivă; ștergeți-le când sunteți sigur că nu mai
 aveți nevoie de ele.
+
+**Sub titlu scrie că serverele Google Gemini sunt supraîncărcate.**
+Serverele Google sunt prea aglomerate în acel moment, de obicei la orele de vârf; problema
+este la Google, nu în aplicație și nici în fișier. Aplicația reîncearcă singură de două ori,
+după câteva secunde. Dacă mesajul rămâne, așteptați câteva minute și apăsați
+**Reîncearcă erorile** în *Toate spețele*. Fișierul poate fi căutat între timp; doar titlul,
+tipul și data așteaptă. Același mesaj poate apărea, cu alt nume, și la celelalte servicii.
 
 **Pot alege eu modelul online?**
 Nu. Aplicația folosește întotdeauna cel mai nou model rapid al serviciului ales, pe care îl

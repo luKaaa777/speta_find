@@ -10,13 +10,15 @@ from __future__ import annotations
 import json
 import re
 import threading
+import time
 from typing import Any
 
 import httpx
 
-from .base import LLMError, ModelUnusable, parse_json_text
+from .base import LLMError, ModelUnusable, busy, parse_json_text
 
 MODES = ("json_schema", "json_object", "prompt")
+RETRY_WAITS = (3, 10)  # seconds before the 2nd and 3rd try of an overloaded service
 # Model lists also hold models that cannot chat; leave those out of the choice.
 NOT_CHAT = re.compile(
     r"embed|tts|whisper|transcri|dall-e|image|moderation|audio|realtime|speech|rerank|guard|search-preview|"
@@ -28,8 +30,9 @@ NOT_CHAT = re.compile(
 class OnlineLLM:
     provider = "online"
 
-    def __init__(self, base_url: str, api_key: str, model: str):
+    def __init__(self, base_url: str, api_key: str, model: str, label: str = "serviciului online"):
         self.base_url = base_url.rstrip("/")
+        self.label = label  # named in messages, e.g. "Google Gemini"
         self.api_key = api_key
         self.model = model
         self._mode = 0
@@ -61,17 +64,23 @@ class OnlineLLM:
         return body
 
     def _post(self, body: dict[str, Any]) -> httpx.Response:
-        try:
-            return httpx.post(
-                f"{self.base_url}/chat/completions",
-                json=body,
-                headers={"Authorization": f"Bearer {self.api_key}"},
-                timeout=120.0,
-            )
-        except httpx.HTTPError as exc:
-            raise LLMError(
-                "Modelul online nu poate fi accesat. Este acest calculator conectat la internet?"
-            ) from exc
+        # An overloaded service (503, Gemini's "model is overloaded") usually answers a few
+        # seconds later: wait and try again twice before giving up.
+        for wait in (*RETRY_WAITS, None):
+            try:
+                response = httpx.post(
+                    f"{self.base_url}/chat/completions",
+                    json=body,
+                    headers={"Authorization": f"Bearer {self.api_key}"},
+                    timeout=120.0,
+                )
+            except httpx.HTTPError as exc:
+                raise LLMError(
+                    "Modelul online nu poate fi accesat. Este acest calculator conectat la internet?"
+                ) from exc
+            if response.status_code not in (500, 502, 503, 504) or wait is None:
+                return response
+            time.sleep(wait)
 
     def complete_json(self, system: str, user: str, schema: dict[str, Any]) -> dict[str, Any]:
         if not self.api_key:
@@ -93,14 +102,14 @@ class OnlineLLM:
                 if index < len(MODES) - 1:
                     index += 1
                     continue
-            _raise_for_status(response, self.model)
+            _raise_for_status(response, self.model, self.label)
             with self._lock:
                 self._mode = index
             return parse_json_text(_content(response))
         raise LLMError("Modelul online nu a acceptat cererea.")  # pragma: no cover
 
 
-def _raise_for_status(response: httpx.Response, model: str) -> None:
+def _raise_for_status(response: httpx.Response, model: str, label: str = "serviciului online") -> None:
     code = response.status_code
     if code == 200:
         return
@@ -108,6 +117,8 @@ def _raise_for_status(response: httpx.Response, model: str) -> None:
         raise LLMError("Serviciul online nu a acceptat cheia API.")
     if code == 404:
         raise ModelUnusable(f"Serviciul online nu oferă modelul „{model}”.")
+    if code in (500, 502, 503, 504):
+        raise busy(label, code)
     if code == 429:
         raise LLMError(
             "Limita gratuită de cereri a serviciului online este epuizată momentan. "
