@@ -60,7 +60,7 @@ async def lifespan(app: FastAPI):
         log.info("Re-queued %d interrupted job(s)", reset)
     archive.startup()
     threading.Thread(target=_preload_models, name="model-preload", daemon=True).start()
-    threading.Thread(target=refresh_model, name="online-model", daemon=True).start()
+    threading.Thread(target=_on_start, name="details-at-start", daemon=True).start()
     worker = Worker()
     worker.start()
     app.state.worker = worker
@@ -71,6 +71,17 @@ async def lifespan(app: FastAPI):
     yield
     syncer.stop()
     worker.stop()
+
+
+def _on_start() -> None:
+    """In the background at start: check the online model (pick.py), then read again the
+    details that did not come last time (the service was overloaded, say)."""
+    refresh_model()
+    try:
+        if count := documents.retry_missing_details():
+            log.info("Reading the details of %d document(s) again", count)
+    except Exception:  # the archive may not be open yet; the button still does it
+        log.exception("Details not taken up again at start")
 
 
 app = FastAPI(title="Arhiva Notarială", version=__version__, lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)

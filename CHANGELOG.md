@@ -5,6 +5,13 @@
 Formatul urmează [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/), iar numerotarea
 versiunilor urmează [Semantic Versioning](https://semver.org/lang/ro/).
 
+## 1.6.2 - 2026-12-21
+
+### Adăugat
+- La fiecare pornire, aplicația completează singură detaliile spețelor la care nu au fost
+  completate data trecută (de exemplu când serverele Google Gemini erau supraîncărcate sau
+  Ollama nu rula). Nu mai trebuie apăsat „Reîncearcă erorile” pentru ele.
+
 ## 1.6.1 - 2026-12-21
 
 ### Adăugat
@@ -194,6 +201,13 @@ Prima versiune.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
+
+### 1.6.2 - 2026-12-21
+
+#### Added
+- At every start, the app fills in by itself the details of spețe that did not get them last
+  time (when Google Gemini's servers were overloaded or Ollama was not running, say). There is
+  no need to press "Reîncearcă erorile" for them any more.
 
 ### 1.6.1 - 2026-12-21
 

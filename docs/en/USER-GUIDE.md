@@ -250,6 +250,7 @@ The **Toate spețele** (All spețe) tab shows the whole archive, 50 files per pa
   that did not succeed at once: processes *Eșuat* (failed) files again and fills in the details
   of spețe that did not get them (when the online service's servers were overloaded, say). The
   work happens in the background; a message says how many files and spețe were taken up.
+  Missing details are also taken up by themselves, at every start of the app.
 - **Reîncearcă** (Retry): processes a single failed file again (or one another computer left
   unfinished, see [section 8](#the-archive-on-a-nas-several-computers)).
 - **Șterge** (Delete): takes the speță out of the archive, after confirmation. The file is not
@@ -499,8 +500,8 @@ longer need them.
 **The message under the title says Google Gemini's servers are overloaded.**
 Google's servers are too busy at that moment, usually at peak hours; the problem is on Google's
 side, not in the app or the file. The app tries again by itself twice, a few seconds apart. If
-the message stays, wait a few minutes and click **Reîncearcă erorile** (Retry errors) in
-*Toate spețele* (All spețe). The file can be searched meanwhile; only its title, type and date
+the message stays, it tries once more at the next start; not to wait, click
+**Reîncearcă erorile** (Retry errors) in *Toate spețele* (All spețe) after a few minutes. The file can be searched meanwhile; only its title, type and date
 wait. The same message can appear, with another name, for the other services.
 
 **Can I choose the online model myself?**

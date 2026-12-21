@@ -297,24 +297,37 @@ def retry_document(doc_id: str) -> dict[str, Any]:
 def retry_all_failed() -> dict[str, int]:
     """The "Reîncearcă erorile" button: files that failed are processed again, and files whose
     details the model did not give (its service overloaded, say) are read again."""
-    from .ingest.worker import notify_worker, queue_details
-    from .llm import get_llm
-
     with get_conn() as conn:
         rows = conn.execute(
-            "SELECT id, status FROM documents WHERE status IN ('failed', 'processing', 'queued')"
-            " OR (status = 'ready' AND error IS NOT NULL AND details IS NOT 'pending') ORDER BY uploaded_at"
+            "SELECT id, status FROM documents WHERE status IN ('failed', 'processing', 'queued') ORDER BY uploaded_at"
         ).fetchall()
     files = 0
     for row in rows:
         if row["status"] != "ready" and get_document(row["id"])["can_retry"]:
             retry_document(row["id"])
             files += 1
-    details = 0
-    if get_llm().provider != "off":  # with no model there is nothing to read again
-        details = queue_details([r["id"] for r in rows if r["status"] == "ready"])
-        notify_worker()
-    return {"files": files, "details": details}
+    return {"files": files, "details": retry_missing_details()}
+
+
+def retry_missing_details() -> int:
+    """Read again the documents whose details the model did not give (its service overloaded,
+    Ollama not running...). Also done at every start. Returns how many were queued."""
+    from .ingest.worker import notify_worker, queue_details
+    from .llm import get_llm
+
+    if get_llm().provider == "off":  # with no model there is nothing to read again
+        return 0
+    with get_conn() as conn:
+        ids = [
+            r[0]
+            for r in conn.execute(
+                "SELECT id FROM documents WHERE status = 'ready' AND error IS NOT NULL"
+                " AND details IS NOT 'pending' ORDER BY uploaded_at"
+            )
+        ]
+    count = queue_details(ids)
+    notify_worker()
+    return count
 
 
 def _redo_error(doc: dict[str, Any]) -> str | None:

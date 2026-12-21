@@ -239,7 +239,8 @@ Fila **Toate spețele** arată întreaga arhivă, câte 50 de fișiere pe pagin�
 - **Reîncearcă erorile** (sus, lângă căutare): reia dintr-o dată tot ce nu a reușit:
   procesează din nou fișierele *Eșuate* și completează detaliile spețelor la care nu au fost
   completate (de exemplu când serverele serviciului online erau supraîncărcate). Lucrul se
-  face în fundal; un mesaj spune câte fișiere și câte spețe au fost reluate.
+  face în fundal; un mesaj spune câte fișiere și câte spețe au fost reluate. Detaliile care
+  lipsesc sunt reluate și singure, la fiecare pornire a aplicației.
 - **Reîncearcă:** procesează din nou un singur fișier eșuat (sau unul lăsat neterminat de alt
   calculator, vedeți [secțiunea 8](#arhiva-pe-nas-mai-multe-calculatoare)).
 - **Șterge:** scoate speța din arhivă, după confirmare. Fișierul nu este distrus: este mutat
@@ -483,8 +484,8 @@ aveți nevoie de ele.
 **Sub titlu scrie că serverele Google Gemini sunt supraîncărcate.**
 Serverele Google sunt prea aglomerate în acel moment, de obicei la orele de vârf; problema
 este la Google, nu în aplicație și nici în fișier. Aplicația reîncearcă singură de două ori,
-după câteva secunde. Dacă mesajul rămâne, așteptați câteva minute și apăsați
-**Reîncearcă erorile** în *Toate spețele*. Fișierul poate fi căutat între timp; doar titlul,
+după câteva secunde, și încă o dată la următoarea pornire. Ca să nu așteptați, apăsați după
+câteva minute **Reîncearcă erorile** în *Toate spețele*. Fișierul poate fi căutat între timp; doar titlul,
 tipul și data așteaptă. Același mesaj poate apărea, cu alt nume, și la celelalte servicii.
 
 **Pot alege eu modelul online?**

@@ -263,7 +263,8 @@ Mistral, Anthropic, OpenAI, DeepSeek și xAI. Modelul online nu este ales de per
 `app/llm/pick.py` ia din lista de modele a cheii cel mai nou model rapid stabil (o versiune *preview* doar dacă nu există alta; tiparele `fast` ale
 serviciului, de exemplu Gemini Flash, GPT mini, Claude Haiku), îl verifică printr-o cerere mică
 și trece la următorul dacă serviciul îl refuză. Se face la salvarea setărilor și din nou la
-fiecare pornire, ca un model retras să fie înlocuit singur. Un serviciu salvat care nu mai este
+fiecare pornire, ca un model retras să fie înlocuit singur; apoi, tot la pornire, spețele cu
+detaliile necompletate (eroare salvată) sunt citite din nou (`documents.retry_missing_details`). Un serviciu salvat care nu mai este
 oferit trebuie configurat din nou. Fiecare
 căutare poate folosi alt model (`POST /api/search` cu `model`), listat de
 `GET /api/search/models`.

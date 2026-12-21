@@ -187,3 +187,19 @@ def test_retry_errors_takes_up_failed_files_and_missing_details(client, tmp_path
     assert doc["doc_type"] == "will" and doc["error"] is None
     assert wait_done(client, broken)["status"] == "failed"  # still broken, but it was tried again
 
+
+def test_details_that_did_not_come_are_read_again_at_start(client, tmp_path):
+    from app import documents, main
+
+    set_llm(BusyLLM())
+    doc_id = upload(client, make_pdf(tmp_path, ["Testament. 18.03.2024"], "t.pdf"))[0]["id"]
+    assert wait_done(client, doc_id)["error"]
+
+    set_llm(BetterLLM())  # the program opens again and Google answers
+    main._on_start()  # what runs in the background at start (the model check is stubbed)
+    doc = wait_done(client, doc_id)
+    assert doc["doc_type"] == "will" and doc["error"] is None
+
+    set_llm(NoLLM())  # no model chosen: nothing to read again
+    assert documents.retry_missing_details() == 0
+

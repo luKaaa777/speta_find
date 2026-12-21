@@ -256,7 +256,8 @@ Anthropic, OpenAI, DeepSeek and xAI. Staff do not choose the online model: `app/
 takes the newest stable fast model from the key's model list (a *preview* only when nothing else is offered; the service's `fast` patterns, e.g.
 Gemini Flash, GPT mini, Claude Haiku), checks it with one small request and moves to the next if
 the service refuses it. This happens when the settings are saved and again at each start, so a
-retired model is replaced by itself. A saved service that is no longer offered must be set up
+retired model is replaced by itself; then, also at start, spețe whose details did not come
+(an error is stored) are read again (`documents.retry_missing_details`). A saved service that is no longer offered must be set up
 again. Each search can
 use a different model (`POST /api/search` with `model`), listed by `GET /api/search/models`.
 
