@@ -282,6 +282,7 @@ button.danger { color: var(--danger); border-color: var(--danger); }
 .picker .row input { flex: 1; }
 .picker .row button { white-space: nowrap; }
 .updates { margin-top: 28px; }
+.diagnostics { display: block; width: 100%; max-width: 720px; margin-top: 8px; font: 12px/1.4 ui-monospace, Consolas, monospace; }
 .updates .check { display: flex; align-items: center; gap: 8px; font-weight: normal; }
 
 /* Festive seasons (set in theme.js): accent colours and a mark beside the name */

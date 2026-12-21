@@ -113,7 +113,11 @@ def _raise_for_status(response: httpx.Response, model: str, label: str = "servic
     code = response.status_code
     if code == 200:
         return
-    if code in (401, 403):
+    from ..diagnostics import note_service_error
+
+    message = _service_message(response)
+    note_service_error(label, model, code, message)
+    if code in (401, 403) or (code == 400 and "api key" in message.lower()):  # Gemini: 400 for a wrong key
         raise LLMError("Serviciul online nu a acceptat cheia API.")
     if code == 404:
         raise ModelUnusable(f"Serviciul online nu oferă modelul „{model}”.")
@@ -126,6 +130,19 @@ def _raise_for_status(response: httpx.Response, model: str, label: str = "servic
         )
     error = ModelUnusable if code in (400, 422) else LLMError  # 400/422 even after every format
     raise error(f"Serviciul online a returnat o eroare ({code}).")
+
+
+def _service_message(response: httpx.Response) -> str:
+    """The service's own reason (error.message; Gemini sometimes wraps it in a list)."""
+    try:
+        body = response.json()
+    except ValueError:
+        return response.text[:300]
+    if isinstance(body, list) and body:
+        body = body[0]
+    error = body.get("error") if isinstance(body, dict) else None
+    message = error.get("message") if isinstance(error, dict) else error
+    return message if isinstance(message, str) else ""
 
 
 def _content(response: httpx.Response) -> str:

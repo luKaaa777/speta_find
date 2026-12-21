@@ -114,6 +114,7 @@ app/
   embeddings.py      modelul e5 (ONNX Runtime), descărcarea lui și indexul vectorial din memorie
   desktop.py         programul pentru Windows: fereastra, pictograma de lângă ceas, folderul de date, o singură copie
   updater.py         actualizările automate, semnate, ale programului pentru Windows
+  diagnostics.py     raportul pentru asistență (Setări › Copiază raportul)
   wincred.py         utilizatorul și parola NAS-ului în depozitul de acreditări Windows
   import_folder.py   importul unui folder din linia de comandă
   ingest/            procesarea documentelor: conversie, extragere, OCR, detalii, fragmente
@@ -125,7 +126,7 @@ installer/           programele de instalare pentru Windows: versiunea cu Docker
 scripts/
   windows/           instalare, pornire, oprire, backup, restaurare, actualizare (.bat)
   linux-macos/       aceleași, pentru bash
-tests/               teste pytest, documente fictive de test, evaluare
+tests/               teste pytest, documente fictive de test, evaluare, verificarea serviciilor online (live_check.py)
 docs/                ghiduri și capturi de ecran
 ```
 
@@ -370,6 +371,7 @@ un proxy în a doua rețea (sau de rularea aplicației fără Docker, cu Ollama 
 python -m tests.fixtures.generate              # 38 de documente fictive (8 în română)
 python -m tests.run_eval                       # le importă în ./data-eval și afișează rezultatele
 python -m tests.run_eval --retrieval-only      # la fel, fără model de limbaj
+GEMINI_API_KEY=... python -m tests.live_check  # serviciile online, de-adevăratelea (vedeți mai jos)
 ```
 
 Testele folosesc un model de indexare și un model de limbaj false, deci rulează offline, în
@@ -380,6 +382,15 @@ Documentele de test sunt **inventate**. Sunt acte notariale (contracte, testamen
 din versiunea dinaintea trecerii la spețe; testele și evaluarea nu conțin încă spețe. Nu puneți
 niciodată documente reale sau spețe cu date personale în `tests/`. `tests/eval_queries.json` asociază fiecărei cereri numele fișierelor așteptate;
 cererile reale din `search_log` pot fi adăugate în timp.
+
+`tests/live_check.py` face, pentru fiecare serviciu online cu o cheie în mediu (`GEMINI_API_KEY`,
+`MISTRAL_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `DEEPSEEK_API_KEY`, `XAI_API_KEY`),
+ce face aplicația la salvarea cheii: citește lista de modele, păstrează modelele rapide
+(tiparele din `app/llm/config.py`), alege unul și citește cu el detaliile unui document de test
+(`--pdf` pentru altul). Eșuează dacă un serviciu și-a redenumit modelele rapide sau nu răspunde.
+Rulați-l înainte de fiecare versiune nouă; fluxul `.github/workflows/live-check.yml` îl rulează
+și în fiecare luni, pentru cheile puse în *Settings › Secrets and variables › Actions* ale
+depozitului (fără nicio cheie, nu verifică nimic).
 
 ## 10. Interfața HTTP
 
@@ -396,6 +407,7 @@ Toate rutele răspund doar cererilor locale (secțiunea 5).
 | `DELETE /api/documents/{id}` | Ștergere: fișierul este mutat în `Șterse/`, înregistrarea și datele derivate sunt șterse |
 | `POST /api/documents/{id}/details` | Modelul de limbaj citește din nou documentul (corecturile manuale rămân) |
 | `POST /api/documents/details` | La fel, pentru toate documentele gata; răspunde cu `queued` |
+| `POST /api/documents/retry-failed` | Butonul *Reîncearcă erorile*: reprocesează fișierele eșuate și citește din nou detaliile lipsă |
 | `POST /api/documents/{id}/retry` | Reprocesarea unui document eșuat sau a unuia lăsat neterminat de alt calculator (`can_retry`) |
 | `GET /api/archive` | Arhiva deschisă: locul, numărul de documente, eroarea curentă, locațiile |
 | `GET /api/archive/browse` | Conținutul unui folder (`root`, `path`): subfoldere, dacă sunt arhive |
@@ -407,7 +419,9 @@ Toate rutele răspund doar cererilor locale (secțiunea 5).
 | `GET /api/search/models` | Modelele disponibile pentru căutare |
 | `GET`/`PUT /api/settings` | Setările modelului de limbaj |
 | `POST /api/settings/test` | Testarea setărilor (o cerere mică, cu o dată în română) |
-| `POST /api/settings/models` | Lista modelelor unui serviciu online |
+| `POST /api/settings/models` | Modelele instalate în Ollama (modelul online îl alege aplicația) |
+| `GET /api/diagnostics` | Raportul pentru asistență, ca text (butonul *Copiază raportul*) |
+| `GET /api/updates`, `POST /api/updates/check`, `POST /api/updates/automatic` | Actualizările programului pentru Windows |
 | `POST`/`GET /api/settings/local/pull` | Descărcarea unui model local și progresul ei |
 | `GET /files/{id}/view` | `view.pdf` (vizualizare) |
 | `GET /files/{id}/original` | Fișierul original |
@@ -415,7 +429,7 @@ Toate rutele răspund doar cererilor locale (secțiunea 5).
 ## 11. Lansarea unei versiuni noi
 
 1. Actualizați `__version__` în `app/__init__.py` și adăugați o secțiune în `CHANGELOG.md`.
-2. Rulați testele.
+2. Rulați testele și `python -m tests.live_check` cu cel puțin o cheie reală.
 3. Creați o etichetă Git și publicați-o: `git tag v1.3.0 && git push origin v1.3.0`. Pentru o
    versiune de probă: `v1.3.0-rc.1`.
 4. După ce fluxul s-a terminat, semnați și publicați versiunea de pe calculatorul autorului:

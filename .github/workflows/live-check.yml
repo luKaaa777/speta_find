@@ -1,0 +1,47 @@
+name: Live check
+
+# Every Monday: list each online service's models, pick the fast one as the app does and read
+# one test speță with it (tests/live_check.py). A failed run (GitHub e-mails the owner) means a
+# service renamed its fast models or stopped answering, before staff notice.
+# Only services with a key in the repository's secrets are checked
+# (Settings › Secrets and variables › Actions: GEMINI_API_KEY, MISTRAL_API_KEY, ...).
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Check the services
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+        run: |
+          set +e
+          python -m tests.live_check
+          code=$?
+          if [ $code -eq 2 ]; then
+            echo "::warning::No service key in the repository secrets: nothing was checked."
+            exit 0
+          fi
+          exit $code

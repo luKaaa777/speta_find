@@ -214,6 +214,13 @@ window.STRINGS = {
     lastCheck: "Ultima verificare: {when}.",
     never: "Nu s-a verificat încă.",
   },
+  diagnostics: {
+    heading: "Raport pentru asistență",
+    intro: "Dacă ceva nu merge, copiați raportul și trimiteți-l prin e-mail celui care vă ajută. Conține versiunea, serviciul ales, spețele cu erori și ultimele mesaje ale aplicației; nu conține cheia de acces.",
+    copy: "Copiază raportul",
+    copied: "Raportul a fost copiat. Lipiți-l (Ctrl+V) într-un e-mail.",
+    manual: "Raportul este mai jos: selectați tot textul (Ctrl+A), copiați-l (Ctrl+C) și lipiți-l într-un e-mail.",
+  },
   model: {
     downloading: "Prima pornire: se descarcă modelul de căutare ({done} din {total}). Căutarea după cuvinte funcționează deja; spețele noi se procesează după descărcare.",
     loading: "Se pregătește căutarea după sens…",

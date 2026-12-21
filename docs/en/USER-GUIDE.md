@@ -512,6 +512,12 @@ a model that does not work cannot be chosen by mistake.
 That is normal: the service released a newer model or retired the old one, and the app moved to
 the new one by itself at start-up. Nothing needs to be done.
 
+**Something does not work and I need help.**
+In **Setări** (Settings), under *Raport pentru asistență* (report for support), press
+**Copiază raportul** (copy the report), then paste it (Ctrl+V) into an e-mail to whoever helps
+you. The report holds the app's version, the service and model in use, the spețe with errors,
+what the online service answered, and the last lines of the app's log. The API key is not in it.
+
 **The online service I used is no longer in the list.**
 The app now offers only the services where it can pick the model itself: Google Gemini, Mistral,
 Anthropic Claude, OpenAI, DeepSeek and xAI Grok. Choose one of them in **Setări** (Settings),

@@ -112,6 +112,7 @@ app/
   embeddings.py      the e5 model (ONNX Runtime), its download, and the in-memory vector index
   desktop.py         the Windows program: window, tray icon, data folder, single instance
   updater.py         signed automatic updates of the Windows program
+  diagnostics.py     the report for support (Settings › Copiază raportul)
   wincred.py         NAS logins in the Windows credential store
   import_folder.py   command-line folder import
   ingest/            document processing: conversion, extraction, OCR, details, chunks
@@ -123,7 +124,7 @@ installer/           Windows installers: the Docker version (ArhivaNotariala.iss
 scripts/
   windows/           install, start, stop, backup, restore, update (.bat)
   linux-macos/       the same, for bash
-tests/               pytest tests, invented test documents, evaluation
+tests/               pytest tests, invented test documents, evaluation, check of the online services (live_check.py)
 docs/                guides and screenshots (Romanian; English in docs/en/)
 ```
 
@@ -361,6 +362,7 @@ and new model downloads stop working, by design.
 python -m tests.fixtures.generate              # 38 invented documents (8 in Romanian)
 python -m tests.run_eval                       # imports them into ./data-eval and prints the results
 python -m tests.run_eval --retrieval-only      # the same, without a language model
+GEMINI_API_KEY=... python -m tests.live_check  # the online services, for real (see below)
 ```
 
 The tests use a fake embedder and a fake language model, so they run offline in a few seconds.
@@ -373,6 +375,15 @@ attorney) from before the switch to spețe; the tests and the evaluation do not 
 Never put real documents or spețe with personal data in `tests/`.
 `tests/eval_queries.json` maps each request to the expected file names; real requests from
 `search_log` can be added over time.
+
+`tests/live_check.py` does, for each online service with a key in the environment
+(`GEMINI_API_KEY`, `MISTRAL_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `DEEPSEEK_API_KEY`,
+`XAI_API_KEY`), what the app does when the key is saved: lists the models, keeps the fast ones
+(the patterns in `app/llm/config.py`), picks one and reads a test document's details with it
+(`--pdf` for another). It fails when a service renamed its fast models or does not answer. Run
+it before every release; the `.github/workflows/live-check.yml` workflow also runs it every
+Monday, for the keys in the repository's *Settings › Secrets and variables › Actions* (with no
+key it checks nothing).
 
 ## 10. HTTP interface
 
@@ -389,6 +400,7 @@ All routes answer local requests only (section 5).
 | `DELETE /api/documents/{id}` | Delete: the file moves to `Șterse/`, the record and derived data are removed |
 | `POST /api/documents/{id}/details` | The language model reads the document again (hand corrections stay) |
 | `POST /api/documents/details` | The same, for every ready document; answers with `queued` |
+| `POST /api/documents/retry-failed` | The *Reîncearcă erorile* button: reprocess failed files and read missing details again |
 | `POST /api/documents/{id}/retry` | Reprocess a failed document, or one another computer left unfinished (`can_retry`) |
 | `GET /api/archive` | The open archive: location, number of documents, current error, locations |
 | `GET /api/archive/browse` | A folder's content (`root`, `path`): subfolders, and whether they are archives |
@@ -400,7 +412,9 @@ All routes answer local requests only (section 5).
 | `GET /api/search/models` | The models available for search |
 | `GET`/`PUT /api/settings` | Language model settings |
 | `POST /api/settings/test` | Test the settings (one small request with a Romanian date) |
-| `POST /api/settings/models` | List an online service's models |
+| `POST /api/settings/models` | The models installed in Ollama (the app picks the online model) |
+| `GET /api/diagnostics` | The report for support, as text (the *Copiază raportul* button) |
+| `GET /api/updates`, `POST /api/updates/check`, `POST /api/updates/automatic` | Updates of the Windows program |
 | `POST`/`GET /api/settings/local/pull` | Download a local model and follow its progress |
 | `GET /files/{id}/view` | `view.pdf` (viewing) |
 | `GET /files/{id}/original` | The original file |
@@ -408,7 +422,7 @@ All routes answer local requests only (section 5).
 ## 11. Releasing a new version
 
 1. Update `__version__` in `app/__init__.py` and add a section to `CHANGELOG.md`.
-2. Run the tests.
+2. Run the tests, and `python -m tests.live_check` with at least one real key.
 3. Create and push a Git tag: `git tag v1.3.0 && git push origin v1.3.0`. For a test release:
    `v1.3.0-rc.1`.
 4. When the workflow has finished, sign and publish the release from the publisher's computer:

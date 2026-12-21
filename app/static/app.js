@@ -153,6 +153,34 @@ $("#updates-check").addEventListener("click", async (e) => {
   }
 });
 
+$("#diagnostics-copy").addEventListener("click", async (e) => {
+  const button = e.currentTarget, message = $("#diagnostics-message"), box = $("#diagnostics-text");
+  button.disabled = true;
+  message.hidden = true;
+  try {
+    const res = await fetch("/api/diagnostics", { credentials: "same-origin" }).catch(() => null);
+    if (!res || !res.ok) throw new ApiError(res ? S.errors.generic : S.errors.network);
+    const text = await res.text();
+    try {
+      await navigator.clipboard.writeText(text);
+      box.hidden = true;
+      message.textContent = S.diagnostics.copied;
+    } catch {
+      box.value = text;
+      box.hidden = false;
+      box.select();
+      message.textContent = S.diagnostics.manual;
+    }
+    message.className = "small";
+    message.hidden = false;
+  } catch (err) {
+    message.className = "error small";
+    showError(message, err.message);
+  } finally {
+    button.disabled = false;
+  }
+});
+
 function fmtSize(bytes) {
   return bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1).replace(".", ",")} GB` : `${Math.round(bytes / 1e6)} MB`;
 }

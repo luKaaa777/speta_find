@@ -43,6 +43,16 @@ def test_online_errors_are_readable(monkeypatch, status, message):
         OnlineLLM("https://example.test/v1", "key", "m").complete_json("s", "u", SCHEMA)
 
 
+def test_gemini_wrong_key_says_so(monkeypatch):
+    request = httpx.Request("GET", "https://example.test/v1/models")
+    body = [{"error": {"code": 400, "message": "API key not valid. Please pass a valid API key.", "status": "INVALID_ARGUMENT"}}]
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: httpx.Response(400, json=body, request=request))
+    from app.llm.online_llm import list_models
+
+    with pytest.raises(LLMError, match="nu a acceptat cheia API"):
+        list_models("https://example.test/v1", "wrong")
+
+
 @pytest.mark.parametrize("status,unusable", [(400, True), (404, True), (429, False), (500, False)])
 def test_online_errors_say_whether_the_model_is_unusable(monkeypatch, status, unusable):
     from app.llm import ModelUnusable

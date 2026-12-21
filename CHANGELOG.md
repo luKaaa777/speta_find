@@ -5,6 +5,17 @@
 Formatul urmează [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/), iar numerotarea
 versiunilor urmează [Semantic Versioning](https://semver.org/lang/ro/).
 
+## 1.6.3 - 2026-12-21
+
+### Adăugat
+- În Setări, butonul „Copiază raportul”: copiază un raport pentru cel care vă ajută (versiunea,
+  serviciul și modelul, spețele cu erori, ce a răspuns serviciul online, ultimele mesaje ale
+  aplicației). Se lipește (Ctrl+V) într-un e-mail. Cheia API nu apare în raport.
+
+### Reparat
+- În programul pentru Windows, „Descarcă originalul” salvează din nou fișierul.
+- O cheie Google Gemini greșită este semnalată ca atare, nu ca „eroare (400)”.
+
 ## 1.6.2 - 2026-12-21
 
 ### Adăugat
@@ -201,6 +212,17 @@ Prima versiune.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
+
+### 1.6.3 - 2026-12-21
+
+#### Added
+- In Settings, the "Copiază raportul" button copies a report for whoever helps you (version,
+  service and model, spețe with errors, what the online service answered, the app's latest
+  messages), to paste (Ctrl+V) into an e-mail. The API key is not in it.
+
+#### Fixed
+- In the Windows program, "Descarcă originalul" (download the original) saves the file again.
+- A wrong Google Gemini key is reported as such, not as "error (400)".
 
 ### 1.6.2 - 2026-12-21
 

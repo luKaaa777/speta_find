@@ -322,6 +322,7 @@ class Desktop:
     def run(self, storage: Path) -> None:
         import webview
 
+        webview.settings["ALLOW_DOWNLOADS"] = True  # "Descarcă originalul": off by default, it cancels the download
         self.window = webview.create_window(
             APP_NAME, self.server.url, width=1280, height=860, min_size=(900, 600), text_select=True
         )

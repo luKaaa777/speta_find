@@ -213,6 +213,15 @@ class AutomaticBody(BaseModel):
     on: bool
 
 
+@api.get("/diagnostics")
+def diagnostics():
+    from fastapi.responses import PlainTextResponse
+
+    from .diagnostics import report
+
+    return PlainTextResponse(report())
+
+
 @api.get("/updates")
 def updates_status():
     from . import updater

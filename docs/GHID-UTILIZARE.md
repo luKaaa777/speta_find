@@ -501,5 +501,11 @@ Aplicația oferă acum doar serviciile la care poate alege singură modelul: Goo
 Mistral, Anthropic Claude, OpenAI, DeepSeek și xAI Grok. Alegeți unul dintre ele în **Setări**,
 introduceți cheia lui și salvați (vedeți [secțiunea 7](#modelul-online)).
 
+**Ceva nu merge și am nevoie de ajutor.**
+În **Setări**, sub *Raport pentru asistență*, apăsați **Copiază raportul**, apoi lipiți-l
+(Ctrl+V) într-un e-mail către cel care vă ajută. Raportul conține versiunea aplicației,
+serviciul și modelul folosite, spețele cu erori, mesajele primite de la serviciul online și
+ultimele rânduri din jurnalul aplicației. Cheia API nu apare în raport.
+
 **Pot adăuga spețe în limba engleză?**
 Da. Aplicația este gândită pentru spețe în limba română, dar recunoaște și texte în engleză.

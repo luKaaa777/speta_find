@@ -86,13 +86,19 @@ class AnthropicLLM:
         return value
 
     def _create(self, system: str, user: str, output_config: dict[str, Any]):
-        return self.client.messages.create(
-            model=self.model,
-            max_tokens=16000,
-            system=system,
-            messages=[{"role": "user", "content": user}],
-            output_config=output_config,
-        )
+        try:
+            return self.client.messages.create(
+                model=self.model,
+                max_tokens=16000,
+                system=system,
+                messages=[{"role": "user", "content": user}],
+                output_config=output_config,
+            )
+        except anthropic.APIStatusError as exc:
+            from ..diagnostics import note_service_error
+
+            note_service_error("Anthropic Claude", self.model, exc.status_code, exc.message)
+            raise
 
 
 def list_models(api_key: str) -> list[str]:
