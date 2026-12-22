@@ -5,6 +5,15 @@
 Formatul urmează [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/), iar numerotarea
 versiunilor urmează [Semantic Versioning](https://semver.org/lang/ro/).
 
+## 1.7.0 - 2026-12-22
+
+### Adăugat
+- Servicii de rezervă (Setări › Servicii de rezervă): când cererile serviciului online se termină
+  sau serverele lui sunt supraîncărcate, aplicația trece singură la următorul serviciu cu cheie
+  salvată, iar la final la modelul local (dacă Ollama și modelul sunt instalate). După câteva
+  minute revine singură la serviciul principal.
+- Dacă alegeți alt serviciu principal, cheia celui vechi devine prima rezervă, în loc să se piardă.
+
 ## 1.6.3 - 2026-12-21
 
 ### Adăugat
@@ -212,6 +221,15 @@ Prima versiune.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
+
+### 1.7.0 - 2026-12-22
+
+#### Added
+- Backup services (Settings › Servicii de rezervă): when the online service runs out of requests
+  or its servers are overloaded, the app moves by itself to the next service with a saved key,
+  and finally to the local model (if Ollama and the model are installed). After a few minutes it
+  goes back to the main service by itself.
+- Choosing another main service keeps the old one's key as the first backup instead of losing it.
 
 ### 1.6.3 - 2026-12-21
 

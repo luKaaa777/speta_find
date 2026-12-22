@@ -3,11 +3,19 @@
 from __future__ import annotations
 
 import json
+import logging
+import os
+import shutil
+import subprocess
+import time
+from pathlib import Path
 from typing import Any, Callable
 
 import httpx
 
 from .base import LLMError, parse_json_text
+
+log = logging.getLogger(__name__)
 
 # Ollama's default context (2-4k tokens) would silently cut off a search's
 # candidate list, so ask for enough room explicitly.
@@ -85,3 +93,32 @@ def pull_model(url: str, model: str, progress: Callable[[str, int | None], None]
                 progress(event.get("status", ""), percent)
     except httpx.HTTPError as exc:
         raise LLMError(f"Serverul de modele locale (Ollama) nu rulează la {url}.") from exc
+
+
+def start(url: str) -> bool:
+    """Whether Ollama runs at url, after starting it if it is installed on this computer."""
+    url = url.rstrip("/")
+
+    def running() -> bool:
+        try:
+            return httpx.get(f"{url}/api/version", timeout=2).status_code == 200
+        except httpx.HTTPError:
+            return False
+
+    if running():
+        return True
+    exe = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Ollama" / "ollama.exe"
+    if not exe.is_file():
+        found = shutil.which("ollama")
+        exe = Path(found) if found else None
+    if exe is None:
+        log.info("Ollama is not installed")
+        return False
+    no_window = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    subprocess.Popen([str(exe), "serve"], creationflags=no_window, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    for _ in range(30):
+        if running():
+            return True
+        time.sleep(1)
+    log.warning("Ollama did not start")
+    return False

@@ -6,6 +6,7 @@ import logging
 import sys
 import threading
 from contextlib import asynccontextmanager
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -31,8 +32,11 @@ from .llm.config import (
     LOCAL_SUGGESTIONS,
     ONLINE_SERVICES,
     ConfigError,
+    add_backup,
+    check_backup,
     key_optional,
     load_llm_config,
+    remove_backup,
     save_llm_config,
     validate,
 )
@@ -393,6 +397,34 @@ def put_app_settings(body: dict[str, Any]):
             return error_response(400, "invalid_setting", f"{str(exc).rstrip('.')}.")
     save_llm_config(config)
     log.info("Language model changed to: %s", config.provider)
+    return _settings_payload()
+
+
+class BackupBody(BaseModel):
+    service: str
+    key: str = ""
+
+
+@api.post("/settings/backups")
+def add_backup_service(body: BackupBody):
+    """A backup service: used when the main one has no requests left (llm.base.FallbackLLM)."""
+    config = load_llm_config()
+    key = body.key.strip()
+    try:
+        check_backup(config, body.service, key)
+        model = pick_model(replace(config, provider="online", online_service=body.service, online_api_key=key))
+    except ConfigError as exc:
+        return error_response(400, "invalid_setting", str(exc))
+    except LLMError as exc:
+        return error_response(400, "invalid_setting", f"{str(exc).rstrip('.')}.")
+    save_llm_config(add_backup(load_llm_config(), body.service, key, model))
+    log.info("Backup language model added: %s", body.service)
+    return _settings_payload()
+
+
+@api.delete("/settings/backups/{service}")
+def remove_backup_service(service: str):
+    save_llm_config(remove_backup(load_llm_config(), service))
     return _settings_payload()
 
 

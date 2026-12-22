@@ -270,6 +270,17 @@ oferit trebuie configurat din nou. Fiecare
 căutare poate folosi alt model (`POST /api/search` cu `model`), listat de
 `GET /api/search/models`.
 
+**Servicii de rezervă.** Pentru modelul online, `get_llm()` întoarce un `FallbackLLM`
+(`app/llm/base.py`): serviciul principal, apoi serviciile de rezervă (`backup_keys` și
+`backup_models` din setări, în ordinea adăugării; modelul lor este ales tot de `pick.py`, la
+adăugare și la fiecare pornire), apoi modelul local (`local_model`, Ollama pornit dacă este
+instalat). Se trece la următorul doar la `Unavailable`: `QuotaExhausted` (429, 402, sau 400/403
+cu un mesaj despre credit, cotă sau sold; la Claude `RateLimitError` și „credit balance”) și
+`ServiceBusy` (5xx după reîncercări, 529). Unul care nu a putut răspunde „se odihnește” 10 minute
+(este încercat ultimul), apoi este din nou primul. Alte erori ale serviciului principal (cheie
+greșită, fără internet) sunt afișate imediat, fără trecere la rezervă. Dacă nimeni nu răspunde,
+se afișează eroarea serviciului principal.
+
 ## 5. Securitate: fără autentificare, doar local
 
 Aplicația nu are parolă; este gândită pentru un singur calculator:
@@ -418,6 +429,7 @@ Toate rutele răspund doar cererilor locale (secțiunea 5).
 | `POST /api/search` | Căutare: `query`, opțional `model: {provider, model}` |
 | `GET /api/search/models` | Modelele disponibile pentru căutare |
 | `GET`/`PUT /api/settings` | Setările modelului de limbaj |
+| `POST /api/settings/backups`, `DELETE /api/settings/backups/{serviciu}` | Adăugarea (`service`, `key`; modelul este ales și verificat) și eliminarea unui serviciu de rezervă |
 | `POST /api/settings/test` | Testarea setărilor (o cerere mică, cu o dată în română) |
 | `POST /api/settings/models` | Modelele instalate în Ollama (modelul online îl alege aplicația) |
 | `GET /api/diagnostics` | Raportul pentru asistență, ca text (butonul *Copiază raportul*) |

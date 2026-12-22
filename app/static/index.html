@@ -199,6 +199,16 @@
           <p id="online-key-optional" class="muted small" data-i18n="settings.keyOptional" hidden></p>
           <p class="muted small"><a id="online-key-link" target="_blank" rel="noopener noreferrer" data-i18n="settings.getKey"></a></p>
           <p id="online-model" class="muted small"></p>
+
+          <h3 class="backups-heading" data-i18n="settings.backupsHeading"></h3>
+          <p class="muted small" data-i18n="settings.backupsIntro"></p>
+          <ul id="backup-list" class="backup-list"></ul>
+          <select id="backup-service" data-i18n-title="settings.backupsHeading"></select>
+          <div class="row backup-add">
+            <input id="backup-key" type="password" autocomplete="off" data-i18n-placeholder="settings.backupKey">
+            <button type="button" id="backup-add" data-i18n="settings.backupAdd"></button>
+          </div>
+          <p id="backup-message" class="small" hidden></p>
         </div>
 
         <p id="settings-message" class="small" hidden></p>

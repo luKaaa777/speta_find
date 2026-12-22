@@ -62,17 +62,22 @@ def pick_model(config: LLMConfig) -> str:
 
 
 def refresh_model() -> None:
-    """At start: pick again for the saved online settings and keep the result if it changed."""
+    """At start: pick again for the saved online service and its backups, and keep what changed."""
     from .config import load_llm_config, save_llm_config
 
     config = load_llm_config()
-    if config.provider != "online" or not (config.online_api_key or ONLINE_SERVICES[config.online_service]["kind"] == "anthropic"):
+    if config.provider != "online":
         return
-    try:
-        model = pick_model(config)
-    except LLMError as exc:
-        log.warning("Online model not checked at start: %s", exc)
-        return
-    if model != config.online_model and load_llm_config() == config:  # unchanged meanwhile
-        save_llm_config(replace(config, online_model=model))
-        log.info("Online model is now %s", model)
+    picked = {}
+    for service, key in {config.online_service: config.online_api_key, **config.backup_keys}.items():
+        if not (key or ONLINE_SERVICES[service]["kind"] == "anthropic"):
+            continue
+        try:
+            picked[service] = pick_model(replace(config, online_service=service, online_api_key=key))
+        except LLMError as exc:
+            log.warning("Online model of %s not checked at start: %s", service, exc)
+    main = picked.pop(config.online_service, config.online_model)
+    updated = replace(config, online_model=main, backup_models={**config.backup_models, **picked})
+    if updated != config and load_llm_config() == config:  # unchanged meanwhile
+        save_llm_config(updated)
+        log.info("Online models are now %s", {config.online_service: main, **picked})

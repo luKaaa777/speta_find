@@ -9,6 +9,11 @@ from app.llm.online_llm import OnlineLLM
 SCHEMA = {"type": "object", "properties": {"a": {"type": "string"}}, "required": ["a"], "additionalProperties": False}
 
 
+def main_client():
+    """The online service's own client, first in the app's chain (backups and local follow)."""
+    return get_llm().links[0][1]()
+
+
 def _reply(status, content='{"a": "ok"}'):
     request = httpx.Request("POST", "https://example.test/v1/chat/completions")
     body = {"choices": [{"message": {"content": content}, "finish_reason": "stop"}]} if status == 200 else {"error": {}}
@@ -36,7 +41,7 @@ def test_online_steps_down_when_schema_format_is_unsupported(monkeypatch):
     assert sent[-1] == "json_object"
 
 
-@pytest.mark.parametrize("status,message", [(401, "cheia API"), (429, "Limita gratuită"), (404, "nu oferă")])
+@pytest.mark.parametrize("status,message", [(401, "cheia API"), (429, "s-au terminat deocamdată"), (404, "nu oferă")])
 def test_online_errors_are_readable(monkeypatch, status, message):
     monkeypatch.setattr(httpx, "post", lambda *a, **k: _reply(status))
     with pytest.raises(LLMError, match=message):
@@ -205,13 +210,13 @@ def test_settings_save_online_keeps_key_secret_and_switches_model(client):
     assert r.status_code == 200
     assert r.json()["llm"]["online_api_key_set"] is True
     assert "secret-1" not in r.text
-    llm = get_llm()
+    llm = main_client()
     assert llm.provider == "online" and llm.model == "picked-model" and llm.api_key == "secret-1"
     assert llm.base_url == "https://api.mistral.ai/v1"
 
     # Saving again with an empty key field keeps the stored key.
     client.put("/api/settings", json={"provider": "online", "online_api_key": ""})
-    assert get_llm().api_key == "secret-1"
+    assert main_client().api_key == "secret-1"
 
 
 def test_settings_off_means_search_and_upload_still_work(client, tmp_path):
@@ -403,7 +408,7 @@ def test_settings_claude_routes_to_anthropic_sdk_and_key_is_optional(client):
     services = r.json()["online_services"]
     assert services["anthropic"]["key_optional"] is True and services["anthropic"]["free"] is False
     assert services["gemini"]["key_optional"] is False and services["gemini"]["free"] is True
-    assert isinstance(get_llm(), AnthropicLLM)
+    assert isinstance(main_client(), AnthropicLLM)
     # Another service still needs a key.
     r = client.put("/api/settings", json={"provider": "online", "online_service": "deepseek"})
     assert r.status_code == 400

@@ -244,7 +244,8 @@ The **Toate spețele** (All spețe) tab shows the whole archive, 50 files per pa
   This is useful after choosing a better model. What you corrected by hand (title, type, date)
   stays. The **Recompletează detaliile la toate** (… for all) button at the top does the same
   for every ready speță; the work happens in the background and search keeps working
-  meanwhile. If the model does not answer (a free plan's limit was reached, say), the speță
+  meanwhile. If the model does not answer (a free plan's limit was reached and no backup
+  service is added, say), the speță
   keeps the details it had and a message appears under its title; try again later.
 - **Reîncearcă erorile** (Retry errors, at the top, next to the search box): takes up everything
   that did not succeed at once: processes *Eșuat* (failed) files again and fills in the details
@@ -336,6 +337,25 @@ why: usually the key is wrong or the computer has no internet.
 
 The key is stored on this computer only and is not shown again after saving. To change it,
 type a new one; left empty, the field keeps the existing key.
+
+#### Backup services
+
+Free plans limit the requests per minute and per day. So that work does not stop when the limit
+is reached, you can add **backup services** (*Servicii de rezervă*), each with its own key:
+
+1. Under *Servicii de rezervă*, choose the service (Mistral, say, which also has a free plan).
+2. Paste its key into the field below the list and press **Adaugă** (Add). The app checks the
+   key and picks the model by itself, as for the main service.
+
+When the main service runs out of requests or its servers are overloaded, the app moves by
+itself to the first backup service, then the next, and finally to the local model, if Ollama and
+the local model are installed on the computer (Ollama is started automatically). Nothing needs
+to be pressed. After a few minutes the app tries the main service again. If none can answer, a
+message appears under the speță's title and **Reîncearcă erorile** (Retry errors) takes it up
+again.
+
+**Elimină** (Remove), next to a service in the list, takes it off the backups. If you choose
+another main service, the old one's key is not lost: it becomes the first backup.
 
 ---
 
@@ -503,6 +523,12 @@ side, not in the app or the file. The app tries again by itself twice, a few sec
 the message stays, it tries once more at the next start; not to wait, click
 **Reîncearcă erorile** (Retry errors) in *Toate spețele* (All spețe) after a few minutes. The file can be searched meanwhile; only its title, type and date
 wait. The same message can appear, with another name, for the other services.
+
+**The message under the title says the requests available on the key have run out.**
+The plan's limit (usually the free one) was reached and no backup service, nor the local model,
+could answer. Add a backup service in **Setări** (Settings; see
+[section 7](#backup-services)), or wait: per-minute limits pass after a minute, daily ones the
+next day. Then press **Reîncearcă erorile** (Retry errors) in *Toate spețele* (All spețe).
 
 **Can I choose the online model myself?**
 No. The app always uses the chosen service's newest fast model, which it checks itself. That way

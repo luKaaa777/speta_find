@@ -13,7 +13,7 @@ from typing import Any
 
 import anthropic
 
-from .base import LLMError, ModelUnusable, busy
+from .base import LLMError, ModelUnusable, busy, quota
 
 
 class AnthropicLLM:
@@ -53,8 +53,10 @@ class AnthropicLLM:
         except anthropic.NotFoundError as exc:
             raise ModelUnusable(f"Anthropic nu oferă modelul „{self.model}”.") from exc
         except anthropic.RateLimitError as exc:
-            raise LLMError("Limita de cereri Anthropic este atinsă momentan; încercați din nou peste un minut.") from exc
+            raise quota("Anthropic Claude", 429) from exc
         except anthropic.BadRequestError as exc:
+            if "credit balance" in str(exc.message).lower():  # no credit left on the account
+                raise quota("Anthropic Claude", 400) from exc
             raise ModelUnusable(f"Anthropic a respins cererea: {exc.message}") from exc
         except anthropic.APIStatusError as exc:
             if exc.status_code >= 500:  # 529: overloaded

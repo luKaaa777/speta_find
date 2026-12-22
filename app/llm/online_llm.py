@@ -15,11 +15,14 @@ from typing import Any
 
 import httpx
 
-from .base import LLMError, ModelUnusable, busy, parse_json_text
+from .base import LLMError, ModelUnusable, busy, parse_json_text, quota
 
 MODES = ("json_schema", "json_object", "prompt")
 RETRY_WAITS = (3, 10)  # seconds before the 2nd and 3rd try of an overloaded service
 # Model lists also hold models that cannot chat; leave those out of the choice.
+# How services say a key has no credit or quota left when they do not answer 429 or 402.
+OUT_OF_CREDIT = re.compile(r"credit|quota|balance|billing|exceeded", re.IGNORECASE)
+
 NOT_CHAT = re.compile(
     r"embed|tts|whisper|transcri|dall-e|image|moderation|audio|realtime|speech|rerank|guard|search-preview|"
     r"antigravity|deep-research|computer-use",  # Gemini agents: not served by chat/completions
@@ -117,17 +120,14 @@ def _raise_for_status(response: httpx.Response, model: str, label: str = "servic
 
     message = _service_message(response)
     note_service_error(label, model, code, message)
+    if code in (402, 429) or (code in (400, 403) and OUT_OF_CREDIT.search(message)):  # xAI: 403 without credits
+        raise quota(label, code)
     if code in (401, 403) or (code == 400 and "api key" in message.lower()):  # Gemini: 400 for a wrong key
         raise LLMError("Serviciul online nu a acceptat cheia API.")
     if code == 404:
         raise ModelUnusable(f"Serviciul online nu oferă modelul „{model}”.")
     if code in (500, 502, 503, 504):
         raise busy(label, code)
-    if code == 429:
-        raise LLMError(
-            "Limita gratuită de cereri a serviciului online este epuizată momentan. "
-            "Așteptați un minut sau treceți la modelul local."
-        )
     error = ModelUnusable if code in (400, 422) else LLMError  # 400/422 even after every format
     raise error(f"Serviciul online a returnat o eroare ({code}).")
 

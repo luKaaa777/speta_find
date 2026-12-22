@@ -222,32 +222,11 @@ def ensure_ollama() -> None:
     config = load_llm_config()
     if config.provider != "local":
         return
+    from .llm.ollama_llm import start
+
     url = config.local_url.rstrip("/")
-
-    def running() -> bool:
-        try:
-            return httpx.get(f"{url}/api/version", timeout=2).status_code == 200
-        except httpx.HTTPError:
-            return False
-
-    if not running():
-        exe = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Ollama" / "ollama.exe"
-        if not exe.is_file():
-            import shutil
-
-            found = shutil.which("ollama")
-            exe = Path(found) if found else None
-        if exe is None:
-            log.info("Ollama is not installed")
-            return
-        subprocess.Popen([str(exe), "serve"], creationflags=NO_WINDOW, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        for _ in range(30):
-            if running():
-                break
-            time.sleep(1)
-        else:
-            log.warning("Ollama did not start")
-            return
+    if not start(url):
+        return
     try:
         models = httpx.get(f"{url}/api/tags", timeout=10).json().get("models", [])
     except (httpx.HTTPError, ValueError):

@@ -7,7 +7,7 @@ database (table `settings`, key "llm") and wins from then on.
 from __future__ import annotations
 
 import json
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, field, replace
 
 from ..config import PROVIDER_ALIASES, PROVIDERS, get_settings
 from ..db import get_conn, now_iso
@@ -67,17 +67,25 @@ class LLMConfig:
     online_service: str
     online_api_key: str
     online_model: str  # picked by the app (pick.py), not by staff
+    # Backup services, in order: used when the online service has no requests left (base.FallbackLLM).
+    backup_keys: dict[str, str] = field(default_factory=dict)
+    backup_models: dict[str, str] = field(default_factory=dict)
 
     @property
     def online_base_url(self) -> str:
         return ONLINE_SERVICES[self.online_service]["url"]
 
     def public(self) -> dict:
-        """What the browser may see: the API key is never sent back, only whether one is set."""
+        """What the browser may see: the API keys are never sent back, only whether one is set."""
         data = asdict(self)
-        data.pop("online_api_key")
+        for secret in ("online_api_key", "backup_keys", "backup_models"):
+            data.pop(secret)
         data["online_api_key_set"] = bool(self.online_api_key)
         data["online_base_url"] = self.online_base_url
+        data["backups"] = [
+            {"service": s, "label": ONLINE_SERVICES[s]["label"], "model": self.backup_models.get(s, "")}
+            for s in self.backup_keys
+        ]
         return data
 
 
@@ -104,10 +112,37 @@ def load_llm_config() -> LLMConfig:
         except ValueError:
             saved = {}
         known = {k: v for k, v in saved.items() if k in asdict(config) and isinstance(v, str)}
+        for name in ("backup_keys", "backup_models"):  # services no longer offered are left out
+            value = saved.get(name)
+            if isinstance(value, dict):
+                known[name] = {k: v for k, v in value.items() if k in ONLINE_SERVICES and isinstance(v, str)}
         config = replace(config, **known)
     if config.online_service not in ONLINE_SERVICES:  # a service no longer offered: set it up again
         config = replace(config, online_service="gemini", online_api_key="", online_model="")
     return config
+
+
+def add_backup(config: LLMConfig, service: str, key: str, model: str) -> LLMConfig:
+    """The config with this backup service at the end of the list (or its key replaced)."""
+    keys, models = dict(config.backup_keys), dict(config.backup_models)
+    keys[service], models[service] = key, model
+    return replace(config, backup_keys=keys, backup_models=models)
+
+
+def check_backup(config: LLMConfig, service: str, key: str) -> None:
+    if service not in ONLINE_SERVICES:
+        raise ConfigError("Alegeți unul dintre serviciile online din listă.")
+    if service == config.online_service:
+        raise ConfigError("Acesta este serviciul principal; alegeți alt serviciu ca rezervă.")
+    if not key and not key_optional(service):
+        raise ConfigError("Introduceți cheia API a serviciului de rezervă.")
+
+
+def remove_backup(config: LLMConfig, service: str) -> LLMConfig:
+    keys, models = dict(config.backup_keys), dict(config.backup_models)
+    keys.pop(service, None)
+    models.pop(service, None)
+    return replace(config, backup_keys=keys, backup_models=models)
 
 
 def _clean_url(value: str, label: str) -> str:
@@ -119,7 +154,7 @@ def _clean_url(value: str, label: str) -> str:
 
 def validate(changes: dict, current: LLMConfig) -> LLMConfig:
     """Apply changes from the Settings form to the current config, or raise ConfigError."""
-    allowed = set(asdict(current))
+    allowed = set(asdict(current)) - {"backup_keys", "backup_models"}  # changed by add/remove_backup
     unknown = set(changes) - allowed
     if unknown:
         raise ConfigError(f"Setare necunoscută: {', '.join(sorted(unknown))}.")
@@ -134,6 +169,19 @@ def validate(changes: dict, current: LLMConfig) -> LLMConfig:
     if values.get("online_api_key", None) == "":
         values.pop("online_api_key")
     config = replace(current, **values)
+    if config.online_service != current.online_service:
+        # Another main service: the old one's key becomes the first backup, and a backup's key is
+        # taken for the new main service unless one was typed.
+        keys, models = dict(current.backup_keys), dict(current.backup_models)
+        if current.online_api_key:
+            keys = {current.online_service: current.online_api_key, **keys}
+            models = {current.online_service: current.online_model, **models}
+        if "online_api_key" not in values:
+            config.online_api_key = keys.get(config.online_service, "")
+        config.online_model = models.get(config.online_service, "")
+        keys.pop(config.online_service, None)
+        models.pop(config.online_service, None)
+        config.backup_keys, config.backup_models = keys, models
 
     config.provider = PROVIDER_ALIASES.get(config.provider, config.provider)
     if config.provider not in PROVIDERS:

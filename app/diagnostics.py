@@ -44,7 +44,11 @@ def _llm_lines() -> list[str]:
     if c.provider == "online":
         label = ONLINE_SERVICES[c.online_service]["label"]
         key = "cheie salvată" if c.online_api_key else "fără cheie"
-        return [f"Model de limbaj: online · {label} · {c.online_model or '(încă neales)'} · {key}"]
+        backups = [f"{ONLINE_SERVICES[s]['label']} ({c.backup_models.get(s) or '?'})" for s in c.backup_keys]
+        return [
+            f"Model de limbaj: online · {label} · {c.online_model or '(încă neales)'} · {key}",
+            f"Rezerve: {', '.join(backups) or 'niciuna'}, apoi modelul local {c.local_model}",
+        ]
     if c.provider == "local":
         return [f"Model de limbaj: local · {c.local_model} · {c.local_url}"]
     return ["Model de limbaj: niciunul"]

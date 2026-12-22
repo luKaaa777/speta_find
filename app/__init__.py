@@ -1,3 +1,3 @@
 """Arhiva Notarială: archive and search for a notary office."""
 
-__version__ = "1.6.3"
+__version__ = "1.7.0"

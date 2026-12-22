@@ -234,8 +234,9 @@ Fila **Toate spețele** arată întreaga arhivă, câte 50 de fișiere pe pagin�
   Ce ați corectat de mână (titlul, tipul, data) se păstrează. Butonul
   **Recompletează detaliile la toate**, de sus, face același lucru pentru toate spețele gata;
   lucrul se face în fundal, iar căutarea funcționează între timp. Dacă modelul nu răspunde
-  (de exemplu, s-a atins limita unui plan gratuit), speța își păstrează detaliile de până
-  atunci și apare un mesaj sub titlu; încercați din nou mai târziu.
+  (de exemplu, s-a atins limita unui plan gratuit și nu este adăugat niciun serviciu de
+  rezervă), speța își păstrează detaliile de până atunci și apare un mesaj sub titlu; încercați
+  din nou mai târziu.
 - **Reîncearcă erorile** (sus, lângă căutare): reia dintr-o dată tot ce nu a reușit:
   procesează din nou fișierele *Eșuate* și completează detaliile spețelor la care nu au fost
   completate (de exemplu când serverele serviciului online erau supraîncărcate). Lucrul se
@@ -325,6 +326,26 @@ mesaj spune de ce: de obicei cheia este greșită sau calculatorul nu are intern
 
 Cheia este păstrată doar pe acest calculator și nu mai este afișată după salvare. Pentru a o
 schimba, scrieți una nouă; lăsat gol, câmpul păstrează cheia existentă.
+
+#### Servicii de rezervă
+
+Planurile gratuite au o limită de cereri pe minut și pe zi. Ca lucrul să nu se oprească atunci
+când limita este atinsă, puteți adăuga **servicii de rezervă**, fiecare cu propria cheie:
+
+1. Sub *Servicii de rezervă*, alegeți serviciul (de exemplu Mistral, care are și el un plan
+   gratuit).
+2. Copiați cheia lui în câmpul de sub listă și apăsați **Adaugă**. Aplicația verifică cheia și
+   alege singură modelul, ca la serviciul principal.
+
+Când cererile serviciului principal se termină sau serverele lui sunt supraîncărcate, aplicația
+trece singură la primul serviciu de rezervă, apoi la următorul, iar la final la modelul local,
+dacă Ollama și modelul local sunt instalate pe calculator (Ollama este pornit automat). Nu
+trebuie apăsat nimic. După câteva minute, aplicația încearcă din nou serviciul principal.
+Dacă niciunul nu poate răspunde, sub titlul speței apare un mesaj și speța se reia cu
+**Reîncearcă erorile**.
+
+**Elimină**, lângă un serviciu din listă, îl scoate dintre rezerve. Dacă alegeți alt serviciu
+principal, cheia celui vechi nu se pierde: devine prima rezervă.
 
 ---
 
@@ -487,6 +508,12 @@ este la Google, nu în aplicație și nici în fișier. Aplicația reîncearcă 
 după câteva secunde, și încă o dată la următoarea pornire. Ca să nu așteptați, apăsați după
 câteva minute **Reîncearcă erorile** în *Toate spețele*. Fișierul poate fi căutat între timp; doar titlul,
 tipul și data așteaptă. Același mesaj poate apărea, cu alt nume, și la celelalte servicii.
+
+**Sub titlu scrie că cererile disponibile pe cheie s-au terminat.**
+Limita planului (de obicei cea gratuită) a fost atinsă și nu a mai răspuns niciun serviciu de
+rezervă sau modelul local. Adăugați un serviciu de rezervă în **Setări** (vedeți
+[secțiunea 7](#servicii-de-rezervă)) sau așteptați: limitele pe minut trec după un minut, cele pe
+zi a doua zi. Apoi apăsați **Reîncearcă erorile** în *Toate spețele*.
 
 **Pot alege eu modelul online?**
 Nu. Aplicația folosește întotdeauna cel mai nou model rapid al serviciului ales, pe care îl

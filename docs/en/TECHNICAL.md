@@ -262,6 +262,16 @@ retired model is replaced by itself; then, also at start, spețe whose details d
 again. Each search can
 use a different model (`POST /api/search` with `model`), listed by `GET /api/search/models`.
 
+**Backup services.** For the online model, `get_llm()` returns a `FallbackLLM`
+(`app/llm/base.py`): the main service, then the backup services (`backup_keys` and
+`backup_models` in the settings, in the order added; their model is also picked by `pick.py`, when
+added and at each start), then the local model (`local_model`, Ollama started if installed). It
+moves on only on `Unavailable`: `QuotaExhausted` (429, 402, or 400/403 with a message about
+credit, quota or balance; for Claude `RateLimitError` and "credit balance") and `ServiceBusy`
+(5xx after the retries, 529). One that could not answer "rests" for 10 minutes (it is tried last),
+then is first again. Other errors of the main service (wrong key, no internet) are shown at once,
+without moving to a backup. When nothing answers, the main service's error is shown.
+
 ## 5. Security: no login, local only
 
 The app has no password; it is designed for a single computer:
@@ -411,6 +421,7 @@ All routes answer local requests only (section 5).
 | `POST /api/search` | Search: `query`, optional `model: {provider, model}` |
 | `GET /api/search/models` | The models available for search |
 | `GET`/`PUT /api/settings` | Language model settings |
+| `POST /api/settings/backups`, `DELETE /api/settings/backups/{service}` | Add (`service`, `key`; the model is picked and checked) and remove a backup service |
 | `POST /api/settings/test` | Test the settings (one small request with a Romanian date) |
 | `POST /api/settings/models` | The models installed in Ollama (the app picks the online model) |
 | `GET /api/diagnostics` | The report for support, as text (the *Copiază raportul* button) |

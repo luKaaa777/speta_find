@@ -15,7 +15,7 @@ from datetime import date
 from pathlib import PurePath
 
 from ..config import get_settings
-from ..llm import LLMError, ServiceBusy, get_llm
+from ..llm import LLMError, Unavailable, get_llm
 
 log = logging.getLogger(__name__)
 
@@ -173,7 +173,7 @@ def metadata_from_text(text: str, filename: str, uploaded_at: str) -> Metadata:
     except LLMError as exc:
         # The document stays searchable by its text; staff can fill in the details.
         log.warning("Metadata extraction failed: %s", exc)  # no filename: it can name a client
-        if isinstance(exc, ServiceBusy):
+        if isinstance(exc, Unavailable):  # overloaded or out of requests: try again later
             meta.warning = f"Detaliile nu au fost completate. {str(exc).rstrip('.')}: butonul „Reîncearcă erorile” din fila Toate spețele."
         else:
             meta.warning = f"Detaliile nu au fost extrase automat: {str(exc).rstrip('.')}. Vă rugăm să verificați titlul și data."

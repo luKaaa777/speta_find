@@ -1255,6 +1255,67 @@ function showOnlineModel(llm) {
   $("#online-model").textContent = model ? t("settings.onlineModelNow", { model }) : S.settings.onlineModelAuto;
 }
 
+// Backup services: the next one takes over when one has no requests left (llm/base.py FallbackLLM).
+function renderBackups() {
+  const { llm, online_services } = settingsState.data;
+  const list = $("#backup-list");
+  list.replaceChildren();
+  if (!llm.backups.length) list.append(el("li", { class: "muted", text: S.settings.backupNone }));
+  for (const b of llm.backups) {
+    list.append(el("li", {},
+      t("settings.backupItem", { label: b.label, model: b.model.replace(/^models\//, "") || "?" }), " ",
+      el("button", { type: "button", class: "link", text: S.settings.backupRemove, onclick: () => removeBackup(b.service) })));
+  }
+  const used = new Set([$("#online-service").value, ...llm.backups.map((b) => b.service)]);
+  const select = $("#backup-service");
+  select.replaceChildren();
+  for (const [key, info] of Object.entries(online_services)) {
+    if (!used.has(key)) select.append(el("option", { value: key, text: t(info.free ? "settings.free" : "settings.paid", { label: info.label }) }));
+  }
+  select.disabled = $("#backup-key").disabled = $("#backup-add").disabled = !select.options.length;
+}
+
+function backupMessage(text, isError) {
+  const node = $("#backup-message");
+  node.className = isError ? "small error" : "small ok";
+  node.textContent = text || "";
+  show(node, Boolean(text));
+}
+
+async function addBackup() {
+  const button = $("#backup-add");
+  button.disabled = true;
+  backupMessage(S.settings.backupAdding, false);
+  try {
+    settingsState.data = await api("POST", "/api/settings/backups", { service: $("#backup-service").value, key: $("#backup-key").value.trim() });
+    $("#backup-key").value = "";
+    renderBackups();
+    backupMessage(S.settings.backupAdded, false);
+  } catch (err) {
+    backupMessage(err.message, true);
+  } finally {
+    button.disabled = !$("#backup-service").options.length;
+  }
+}
+
+async function removeBackup(service) {
+  backupMessage("");
+  try {
+    settingsState.data = await api("DELETE", `/api/settings/backups/${encodeURIComponent(service)}`);
+    renderBackups();
+  } catch (err) {
+    backupMessage(err.message, true);
+  }
+}
+
+$("#backup-add").addEventListener("click", addBackup);
+$("#backup-key").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault(); // not the Save button of the form
+    addBackup();
+  }
+});
+
 async function loadSettings() {
   settingsMessage("");
   try {
@@ -1275,6 +1336,7 @@ async function loadSettings() {
   $("#online-key").value = "";
   $("#online-key").placeholder = llm.online_api_key_set ? S.settings.keySaved : "";
   showOnlineModel(llm);
+  renderBackups();
   showProviderGroups();
   refreshLocalModels(true);
   watchPull();
@@ -1283,6 +1345,7 @@ async function loadSettings() {
 document.querySelectorAll("input[name=provider]").forEach((r) => r.addEventListener("change", showProviderGroups));
 $("#online-service").addEventListener("change", () => {
   showOnlineModel(settingsState.data.llm);
+  renderBackups();
   showProviderGroups();
 });
 $("#local-refresh").addEventListener("click", () => { settingsMessage(""); refreshLocalModels(false); });
@@ -1309,6 +1372,7 @@ $("#settings-form").addEventListener("submit", async (e) => {
   try {
     settingsState.data = await api("PUT", "/api/settings", settingsForm());
     showOnlineModel(settingsState.data.llm);
+    renderBackups();
     localStorage.removeItem(MODEL_KEY); // a new default in Settings applies to searches again
     $("#search-model").value = "";
     loadSearchModels();
