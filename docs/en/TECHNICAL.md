@@ -248,7 +248,7 @@ and take precedence over `.env`.
 | Provider | Implementation |
 |---|---|
 | Local | `app/llm/ollama_llm.py`: `/api/chat` with `format` (JSON schema), `num_ctx` 8192, `keep_alive` 30m |
-| Online, OpenAI-compatible | `app/llm/online_llm.py`: `json_schema`, then `json_object`, then prompt-only; the working mode is remembered. On 500/502/503/504 (an overloaded service) the request is tried twice more, after 3 and 10 s |
+| Online, OpenAI-compatible (details: 3 documents at once, `worker.DETAILS_THREADS_ONLINE`) | `app/llm/online_llm.py`: `json_schema`, then `json_object`, then prompt-only; the working mode is remembered. On 500/502/503/504 (an overloaded service) the request is tried twice more, after 3 and 10 s |
 | Anthropic Claude | `app/llm/anthropic_llm.py`: the official `anthropic` SDK, with `output_config.format` (JSON schema) and `effort: low` |
 | None | `NoLLM` in `app/llm/base.py` |
 
@@ -256,7 +256,7 @@ The available services are defined in `app/llm/config.py` (`ONLINE_SERVICES`): G
 Anthropic, OpenAI, DeepSeek and xAI. Staff do not choose the online model: `app/llm/pick.py`
 takes the newest stable fast model from the key's model list (a *preview* only when nothing else is offered; the service's `fast` patterns, e.g.
 Gemini Flash, GPT mini, Claude Haiku), checks it with one small request and moves to the next if
-the service refuses it. This happens when the settings are saved and again at each start, so a
+the service refuses it. This happens when the settings are saved and again at start, at most once a day (`pick.CHECK_EVERY`; at once again if the services or keys changed), so a
 retired model is replaced by itself; then, also at start, spețe whose details did not come
 (an error is stored) are read again (`documents.retry_missing_details`). A saved service that is no longer offered must be set up
 again. Each search can
@@ -265,7 +265,7 @@ use a different model (`POST /api/search` with `model`), listed by `GET /api/sea
 **Backup services.** For the online model, `get_llm()` returns a `FallbackLLM`
 (`app/llm/base.py`): the main service, then the backup services (`backup_keys` and
 `backup_models` in the settings, in the order added; their model is also picked by `pick.py`, when
-added and at each start), then the local model (`local_model`, Ollama started if installed). It
+added and at start, once a day), then the local model (`local_model`, Ollama started if installed). It
 moves on only on `Unavailable`: `QuotaExhausted` (429, 402, or 400/403 with a message about
 credit, quota or balance; for Claude `RateLimitError` and "credit balance") and `ServiceBusy`
 (5xx after the retries, 529). One that could not answer "rests" for 10 minutes (it is tried last),

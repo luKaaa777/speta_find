@@ -255,7 +255,7 @@ prioritate față de `.env`.
 | Furnizor | Implementare |
 |---|---|
 | Local | `app/llm/ollama_llm.py`: `/api/chat` cu `format` (schema JSON), `num_ctx` 8192, `keep_alive` 30m |
-| Online, compatibil OpenAI | `app/llm/online_llm.py`: `json_schema`, apoi `json_object`, apoi doar instrucțiuni; modul care funcționează este reținut. La 500/502/503/504 (serviciu supraîncărcat) cererea este reluată de două ori, după 3 și 10 s |
+| Online, compatibil OpenAI (detaliile: 3 documente deodată, `worker.DETAILS_THREADS_ONLINE`) | `app/llm/online_llm.py`: `json_schema`, apoi `json_object`, apoi doar instrucțiuni; modul care funcționează este reținut. La 500/502/503/504 (serviciu supraîncărcat) cererea este reluată de două ori, după 3 și 10 s |
 | Anthropic Claude | `app/llm/anthropic_llm.py`: SDK-ul oficial `anthropic`, cu `output_config.format` (schemă JSON) și `effort: low` |
 | Fără model | `NoLLM` din `app/llm/base.py` |
 
@@ -264,7 +264,7 @@ Mistral, Anthropic, OpenAI, DeepSeek și xAI. Modelul online nu este ales de per
 `app/llm/pick.py` ia din lista de modele a cheii cel mai nou model rapid stabil (o versiune *preview* doar dacă nu există alta; tiparele `fast` ale
 serviciului, de exemplu Gemini Flash, GPT mini, Claude Haiku), îl verifică printr-o cerere mică
 și trece la următorul dacă serviciul îl refuză. Se face la salvarea setărilor și din nou la
-fiecare pornire, ca un model retras să fie înlocuit singur; apoi, tot la pornire, spețele cu
+pornire, cel mult o dată pe zi (`pick.CHECK_EVERY`; din nou imediat dacă s-au schimbat serviciile sau cheile), ca un model retras să fie înlocuit singur; apoi, tot la pornire, spețele cu
 detaliile necompletate (eroare salvată) sunt citite din nou (`documents.retry_missing_details`). Un serviciu salvat care nu mai este
 oferit trebuie configurat din nou. Fiecare
 căutare poate folosi alt model (`POST /api/search` cu `model`), listat de
@@ -273,7 +273,7 @@ căutare poate folosi alt model (`POST /api/search` cu `model`), listat de
 **Servicii de rezervă.** Pentru modelul online, `get_llm()` întoarce un `FallbackLLM`
 (`app/llm/base.py`): serviciul principal, apoi serviciile de rezervă (`backup_keys` și
 `backup_models` din setări, în ordinea adăugării; modelul lor este ales tot de `pick.py`, la
-adăugare și la fiecare pornire), apoi modelul local (`local_model`, Ollama pornit dacă este
+adăugare și la pornire, o dată pe zi), apoi modelul local (`local_model`, Ollama pornit dacă este
 instalat). Se trece la următorul doar la `Unavailable`: `QuotaExhausted` (429, 402, sau 400/403
 cu un mesaj despre credit, cotă sau sold; la Claude `RateLimitError` și „credit balance”) și
 `ServiceBusy` (5xx după reîncercări, 529). Unul care nu a putut răspunde „se odihnește” 10 minute

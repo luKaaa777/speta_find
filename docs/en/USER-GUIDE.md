@@ -331,7 +331,7 @@ To set it up:
    it answers. The model's name then shows under the key, marked *ales automat* (picked
    automatically).
 
-The model is not chosen by hand. At each start the app checks again and moves to a newer model
+The model is not chosen by hand. Once a day, at start, the app checks again and moves to a newer model
 by itself, or replaces one the service has retired. If saving does not succeed, a message says
 why: usually the key is wrong or the computer has no internet.
 

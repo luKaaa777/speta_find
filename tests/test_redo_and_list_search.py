@@ -203,3 +203,32 @@ def test_details_that_did_not_come_are_read_again_at_start(client, tmp_path):
     set_llm(NoLLM())  # no model chosen: nothing to read again
     assert documents.retry_missing_details() == 0
 
+
+
+def test_an_online_model_reads_several_documents_side_by_side(client, tmp_path):
+    import threading
+    import time
+
+    class SlowOnline(FakeLLM):
+        provider = "online"
+
+        def __init__(self):
+            super().__init__()
+            self.now = self.most = 0
+            self.lock = threading.Lock()
+
+        def complete_json(self, system, user, schema):
+            with self.lock:
+                self.now += 1
+                self.most = max(self.most, self.now)
+            time.sleep(0.5)
+            with self.lock:
+                self.now -= 1
+            return super().complete_json(system, user, schema)
+
+    llm = SlowOnline()
+    set_llm(llm)
+    ids = [upload(client, make_pdf(tmp_path, [f"Procura nr. {n}. 0{n}.02.2023"], f"procura_{n}.pdf"))[0]["id"] for n in range(1, 5)]
+    for doc_id in ids:
+        wait_done(client, doc_id)
+    assert llm.most > 1

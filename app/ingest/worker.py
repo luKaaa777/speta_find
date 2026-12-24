@@ -1,4 +1,4 @@
-"""Job loops in two threads. Jobs live in the database, so they survive restarts.
+"""Job loops in threads. Jobs live in the database, so they survive restarts.
 
 A document is processed in two steps, each with its own queue:
 
@@ -7,7 +7,8 @@ A document is processed in two steps, each with its own queue:
   the text).
 - details: the language model reads the document for its title, type, date and parties.
   On a computer without a graphics card this takes most of the time, so it runs in its
-  own thread while the next document's first step goes ahead.
+  own thread while the next document's first step goes ahead. An online service answers
+  several requests at once, so with one, more threads read details side by side.
 """
 
 from __future__ import annotations
@@ -365,10 +366,14 @@ def _details_wait() -> bool:
         return False
 
 
-def process_next_details_job() -> bool:
+DETAILS_THREADS_ONLINE = 3
+
+
+def process_next_details_job(extra: bool = False) -> bool:
     """Ask the language model for one document's details. Returns False when there is
-    nothing to do now."""
-    if _details_wait():
+    nothing to do now. An extra thread only works with an online model: a local model
+    answers one request at a time anyway."""
+    if (extra and get_llm().provider != "online") or _details_wait():
         return False
     claimed = claim_next_job("details")
     if claimed is None:
@@ -403,10 +408,10 @@ class Worker:
         self._threads: list[threading.Thread] = []
 
     def start(self) -> None:
-        for name, step, wake in (
-            ("ingest-worker", process_next_job, _wake),
-            ("details-worker", process_next_details_job, _wake_details),
-        ):
+        loops = [("ingest-worker", process_next_job, _wake), ("details-worker", process_next_details_job, _wake_details)]
+        for n in range(2, DETAILS_THREADS_ONLINE + 1):
+            loops.append((f"details-worker-{n}", lambda: process_next_details_job(extra=True), _wake_details))
+        for name, step, wake in loops:
             thread = threading.Thread(target=self._run, args=(step, wake), name=name, daemon=True)
             thread.start()
             self._threads.append(thread)

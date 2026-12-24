@@ -97,6 +97,7 @@ function showStartError(message) {
 async function startApp() {
   const info = await api("GET", "/api/session");
   $("#app-version").textContent = t("settings.version", { version: info.version });
+  $("#version-badge").textContent = t("versionShort", { version: info.version });
   $("#add-limits").textContent = S.add.limits;
   const status = $("#filter-status");
   status.replaceChildren(el("option", { value: "", text: S.docs.allStatuses }));

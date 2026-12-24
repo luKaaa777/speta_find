@@ -1,6 +1,8 @@
 // All interface text lives here. To translate the app, change this one file.
 window.STRINGS = {
   appName: "Arhiva Notarială",
+  versionShort: "versiunea {version}",
+  versionTitle: "Versiunea aplicației instalate",
   start: {
     retry: "Încearcă din nou",
   },

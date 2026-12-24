@@ -320,7 +320,7 @@ Pentru configurare:
    și verifică dacă răspunde. Numele modelului apare apoi sub cheie, cu mențiunea
    *ales automat*.
 
-Modelul nu se alege de mână. La fiecare pornire, aplicația verifică din nou și trece singură la
+Modelul nu se alege de mână. O dată pe zi, la pornire, aplicația verifică din nou și trece singură la
 un model mai nou sau îl înlocuiește pe unul retras de serviciu. Dacă salvarea nu reușește, un
 mesaj spune de ce: de obicei cheia este greșită sau calculatorul nu are internet.
 

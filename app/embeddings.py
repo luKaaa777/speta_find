@@ -183,9 +183,9 @@ class E5Embedder:
         # Similar lengths share a batch, so little time goes on padding.
         order = sorted(range(len(texts)), key=lambda i: len(texts[i]))
         out = np.zeros((len(texts), DIM), dtype=np.float32)
-        with self._lock:
-            for start in range(0, len(order), BATCH):
-                idx = order[start : start + BATCH]
+        for start in range(0, len(order), BATCH):
+            idx = order[start : start + BATCH]
+            with self._lock:  # per batch: a search's query gets in between a long document's batches
                 out[idx] = self._batch([texts[i] for i in idx])
         return out
 

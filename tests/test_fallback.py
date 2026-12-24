@@ -147,3 +147,21 @@ def test_a_document_read_when_every_service_ran_out_says_to_try_again(client, tm
     set_llm(chain(Model("gemini", quota("Google Gemini", 429))))
     doc = wait_done(client, upload(client, make_pdf(tmp_path, ["Procura. 01.02.2023"], "procura.pdf"))[0]["id"])
     assert "s-au terminat" in doc["error"] and "Reîncearcă erorile" in doc["error"]
+
+
+def test_online_models_are_checked_at_most_once_a_day(client, monkeypatch):
+    from dataclasses import replace
+
+    from app.llm import pick
+    from app.llm.config import add_backup, save_llm_config
+
+    save_llm_config(replace(load_llm_config(), provider="online", online_service="gemini", online_api_key="g"))
+    picks = []
+    monkeypatch.setattr(pick, "pick_model", lambda c: picks.append(c.online_service) or "m")
+    pick.refresh_model()
+    pick.refresh_model()  # the next start the same day: no requests
+    assert picks == ["gemini"]
+
+    save_llm_config(add_backup(load_llm_config(), "mistral", "k", "m"))  # another key: checked again
+    pick.refresh_model()
+    assert picks == ["gemini", "gemini", "mistral"]

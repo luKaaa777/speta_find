@@ -5,6 +5,18 @@
 Formatul urmează [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/), iar numerotarea
 versiunilor urmează [Semantic Versioning](https://semver.org/lang/ro/).
 
+## 1.7.1 - 2026-12-24
+
+### Adăugat
+- Versiunea aplicației se vede mereu sus, lângă numele aplicației.
+
+### Îmbunătățit
+- Cu un model online, detaliile spețelor se completează câte trei deodată: importurile mari și
+  „Recompletează detaliile la toate” merg de până la trei ori mai repede.
+- O căutare nu mai așteaptă până se termină indexarea unui fișier mare adăugat în același timp.
+- Modelul online este verificat la pornire cel mult o dată pe zi (mai puține cereri din limita
+  gratuită, pornire mai rapidă).
+
 ## 1.7.0 - 2026-12-22
 
 ### Adăugat
@@ -221,6 +233,18 @@ Prima versiune.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
+
+### 1.7.1 - 2026-12-24
+
+#### Added
+- The app's version is always shown at the top, next to its name.
+
+#### Improved
+- With an online model, the details of spețe are read three at a time: large imports and
+  "Recompletează detaliile la toate" are up to three times faster.
+- A search no longer waits for a large file added at the same time to finish indexing.
+- The online model is checked at start at most once a day (fewer requests from the free limit,
+  faster start).
 
 ### 1.7.0 - 2026-12-22
 
